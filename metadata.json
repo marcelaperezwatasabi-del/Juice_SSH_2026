@@ -1,0 +1,6 @@
+{
+  "name": "TermuxDeck",
+  "description": "Panel de control SSH para ejecutar comandos en Termux a través de Tailscale",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
