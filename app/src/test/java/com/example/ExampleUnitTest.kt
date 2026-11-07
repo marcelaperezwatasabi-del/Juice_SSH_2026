@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.local.AppDatabase
+import com.example.data.model.Category
 import com.example.data.model.DeckButton
 import com.example.data.model.SshConfig
 import org.junit.Assert.assertEquals
@@ -27,6 +28,21 @@ class ExampleUnitTest {
     assertTrue(names.contains("Procesos node"))
     assertTrue(names.contains("Espacio en disco"))
     assertTrue(names.contains("IP y uptime"))
+
+    // Check updated IP y uptime command
+    val uptimeBtn = buttons.first { it.name == "IP y uptime" }
+    assertEquals("uptime; df -h ~ | tail -n 1", uptimeBtn.command)
+    assertEquals(2L, uptimeBtn.categoryId)
+  }
+
+  @Test
+  fun testPreloadedCategories() {
+    val categories = AppDatabase.getPreloadedCategories()
+    assertEquals(3, categories.size)
+    val names = categories.map { it.name }
+    assertTrue(names.contains("ntfy"))
+    assertTrue(names.contains("Sistema"))
+    assertTrue(names.contains("Bots"))
   }
 
   @Test
@@ -34,6 +50,7 @@ class ExampleUnitTest {
     val button = DeckButton(
       name = "Mi Comando",
       category = "Test",
+      categoryId = 5L,
       command = "echo '123'",
       colorHex = "#10B981",
       isNohup = true,
@@ -43,11 +60,27 @@ class ExampleUnitTest {
 
     assertEquals("Mi Comando", button.name)
     assertEquals("Test", button.category)
+    assertEquals(5L, button.categoryId)
     assertEquals("echo '123'", button.command)
     assertEquals("#10B981", button.colorHex)
     assertTrue(button.isNohup)
     assertTrue(button.confirmBeforeRun)
     assertEquals(30, button.timeoutSeconds)
+  }
+
+  @Test
+  fun testCategoryProperties() {
+    val cat = Category(
+      id = 10L,
+      name = "Servidores",
+      colorHex = "#3B82F6",
+      sortOrder = 2
+    )
+
+    assertEquals(10L, cat.id)
+    assertEquals("Servidores", cat.name)
+    assertEquals("#3B82F6", cat.colorHex)
+    assertEquals(2, cat.sortOrder)
   }
 
   @Test

@@ -9,19 +9,22 @@ data class DeckButton(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val name: String,
-    val category: String,
+    val category: String = "General",
     val command: String,
     val colorHex: String = "#10B981",
     val isNohup: Boolean = false,
     val confirmBeforeRun: Boolean = false,
     val runOnAppOpen: Boolean = false,
     val timeoutSeconds: Int = 0,
-    val sortOrder: Int = 0
+    val sortOrder: Int = 0,
+    val categoryId: Long = 0L
 ) {
     fun toJson(): JSONObject {
         val json = JSONObject()
+        json.put("id", id)
         json.put("name", name)
         json.put("category", category)
+        json.put("categoryId", categoryId)
         json.put("command", command)
         json.put("colorHex", colorHex)
         json.put("isNohup", isNohup)
@@ -35,8 +38,10 @@ data class DeckButton(
     companion object {
         fun fromJson(json: JSONObject): DeckButton {
             return DeckButton(
+                id = json.optLong("id", 0L),
                 name = json.optString("name", "Comando"),
                 category = json.optString("category", "General"),
+                categoryId = json.optLong("categoryId", 0L),
                 command = json.optString("command", "echo 'Hola Termux'"),
                 colorHex = json.optString("colorHex", "#10B981"),
                 isNohup = json.optBoolean("isNohup", false),

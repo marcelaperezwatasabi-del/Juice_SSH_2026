@@ -2,7 +2,7 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Terminal Deck Dark Palette
+// Terminal Deck Dark Palette (Oscuro)
 val SlateDark950 = Color(0xFF090D12)
 val SlateDark900 = Color(0xFF0D1117)
 val SlateDark800 = Color(0xFF161B22)
@@ -18,6 +18,17 @@ val TerminalAmber = Color(0xFFF59E0B)
 val TerminalRed = Color(0xFFEF4444)
 val TerminalBlue = Color(0xFF3B82F6)
 val TerminalPurple = Color(0xFF8B5CF6)
+
+// Amber Warm Dark Palette (Ámbar)
+val AmberDark950 = Color(0xFF120E08)
+val AmberDark900 = Color(0xFF1A140B)
+val AmberDark800 = Color(0xFF261E13)
+val AmberDark700 = Color(0xFF34291B)
+val AmberDark600 = Color(0xFF4A3C2A)
+val AmberPrimary = Color(0xFFFFB300)
+val AmberSecondary = Color(0xFFFFCA28)
+val AmberCream = Color(0xFFFFF8E7)
+val AmberCreamMuted = Color(0xFFD7C4A5)
 
 // Button Palettes (Predefined Hexes)
 val PaletteColors = listOf(

@@ -13,7 +13,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.data.preferences.AppThemeMode
 import com.example.ui.screens.DeckScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.SettingsScreen
@@ -31,8 +33,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            TermuxDeckTheme {
-                val viewModel: DeckViewModel = viewModel()
+            val viewModel: DeckViewModel = viewModel()
+            val themeMode by viewModel.themeMode.collectAsStateWithLifecycle(initialValue = AppThemeMode.DARK)
+
+            TermuxDeckTheme(themeMode = themeMode) {
                 TermuxDeckApp(viewModel = viewModel)
             }
         }

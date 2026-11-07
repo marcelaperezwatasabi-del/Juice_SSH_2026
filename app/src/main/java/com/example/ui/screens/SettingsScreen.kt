@@ -19,16 +19,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FileOpen
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Restore
 import androidx.compose.material.icons.filled.Save
@@ -51,6 +55,8 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -58,6 +64,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,18 +81,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.SshAuthType
-import com.example.data.model.SshConfig
+import com.example.data.preferences.AppThemeMode
 import com.example.ui.dialogs.DeckDialog
 import com.example.ui.dialogs.ExportJsonDialog
 import com.example.ui.dialogs.ImportJsonDialog
-import com.example.ui.theme.SlateDark800
-import com.example.ui.theme.SlateDark900
-import com.example.ui.theme.SlateDark950
 import com.example.ui.theme.TerminalAmber
 import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
 import com.example.ui.theme.TerminalRed
 import com.example.ui.viewmodel.DeckViewModel
+import kotlinx.coroutines.launch
 import java.io.InputStreamReader
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -100,6 +105,10 @@ fun SettingsScreen(
     val isTesting by viewModel.isTestingConnection.collectAsStateWithLifecycle()
     val testResult by viewModel.testConnectionResult.collectAsStateWithLifecycle()
     val activeDialog by viewModel.activeDialog.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
 
     var host by remember(currentConfig) { mutableStateOf(currentConfig.host) }
     var portStr by remember(currentConfig) { mutableStateOf(currentConfig.port.toString()) }
@@ -129,20 +138,21 @@ fun SettingsScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = SlateDark950,
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text("Ajustes de Conexión SSH", fontWeight = FontWeight.Bold, color = Color.White) },
+                title = { Text("Ajustes", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver",
-                            tint = Color.White
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SlateDark900)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
     ) { paddingValues ->
@@ -153,39 +163,111 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(16.dp)
         ) {
+            // Theme Selector Section
+            Text(
+                text = "Tema de la Aplicación",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Theme Option Card
+                val themes = listOf(
+                    Triple(AppThemeMode.DARK, Color(0xFF0D1117), Color(0xFF00E5FF)),
+                    Triple(AppThemeMode.LIGHT, Color(0xFFF6F8FA), Color(0xFF006877)),
+                    Triple(AppThemeMode.AMBER, Color(0xFF161108), Color(0xFFFFB300))
+                )
+
+                themes.forEach { (mode, bgPreview, accentPreview) ->
+                    val isSelected = themeMode == mode
+                    Card(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable { viewModel.setThemeMode(mode) }
+                            .testTag("theme_selector_${mode.name}"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(bgPreview)
+                                    .border(1.dp, Color(0xFF484F58), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(16.dp)
+                                        .background(accentPreview, CircleShape)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = mode.displayName,
+                                fontSize = 13.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
             // Tailscale banner reminder
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
-                    .background(TerminalCyan.copy(alpha = 0.1f))
-                    .border(1.dp, TerminalCyan.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f))
+                    .border(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f), RoundedCornerShape(10.dp))
                     .padding(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Default.Security,
                         contentDescription = null,
-                        tint = TerminalCyan,
+                        tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(22.dp)
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
                         text = "Recuerda tener Tailscale activo en este teléfono y sshd corriendo en Termux con 'sshd'.",
                         fontSize = 12.sp,
-                        color = Color(0xFFC9D1D9)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
             // Server connection fields
             Text(
                 text = "Servidor Termux",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -198,9 +280,9 @@ fun SettingsScreen(
                     label = { Text("Host / IP Tailscale") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier
                         .weight(2f)
@@ -216,9 +298,9 @@ fun SettingsScreen(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier
                         .weight(1f)
@@ -235,9 +317,9 @@ fun SettingsScreen(
                 label = { Text("Usuario Termux (ej: u0_a112 o whoami)") },
                 singleLine = true,
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = TerminalCyan,
-                    focusedContainerColor = SlateDark800,
-                    unfocusedContainerColor = SlateDark800
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -251,7 +333,7 @@ fun SettingsScreen(
                 text = "Método de Autenticación",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Row(
@@ -267,9 +349,9 @@ fun SettingsScreen(
                     RadioButton(
                         selected = authType == SshAuthType.PASSWORD,
                         onClick = { authType = SshAuthType.PASSWORD },
-                        colors = RadioButtonDefaults.colors(selectedColor = TerminalCyan)
+                        colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
                     )
-                    Text("Contraseña", color = Color.White, fontSize = 14.sp)
+                    Text("Contraseña", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                 }
 
                 Spacer(modifier = Modifier.width(16.dp))
@@ -283,16 +365,15 @@ fun SettingsScreen(
                     RadioButton(
                         selected = authType == SshAuthType.PRIVATE_KEY,
                         onClick = { authType = SshAuthType.PRIVATE_KEY },
-                        colors = RadioButtonDefaults.colors(selectedColor = TerminalCyan)
+                        colors = RadioButtonDefaults.colors(selectedColor = MaterialTheme.colorScheme.primary)
                     )
-                    Text("Llave privada SSH", color = Color.White, fontSize = 14.sp)
+                    Text("Llave privada SSH", color = MaterialTheme.colorScheme.onSurface, fontSize = 14.sp)
                 }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
 
             if (authType == SshAuthType.PASSWORD) {
-                // Password field
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
@@ -304,30 +385,29 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = if (showPassword) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                 contentDescription = if (showPassword) "Ocultar" else "Mostrar",
-                                tint = Color(0xFF8B949E)
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     },
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("ssh_password_input")
                 )
             } else {
-                // Private Key fields
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Llave privada (OpenSSH / RSA / Ed25519)", fontSize = 12.sp, color = Color(0xFF8B949E))
+                    Text("Llave privada (OpenSSH / RSA / Ed25519)", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton(
                         onClick = { pickKeyLauncher.launch(arrayOf("*/*")) },
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = TerminalCyan),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.primary),
                         shape = RoundedCornerShape(8.dp)
                     ) {
                         Icon(Icons.Default.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -354,12 +434,12 @@ fun SettingsScreen(
                     textStyle = androidx.compose.ui.text.TextStyle(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -373,39 +453,63 @@ fun SettingsScreen(
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // Action: Save Settings
+            // Action: Save Settings with validation and returning back to deck panel
             Button(
                 onClick = {
-                    val port = portStr.toIntOrNull() ?: 8022
+                    val hostClean = host.trim()
+                    val userClean = username.trim()
+                    val portNum = portStr.toIntOrNull()
+
+                    if (hostClean.isBlank()) {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("El host / IP de Tailscale es obligatorio.")
+                        }
+                        return@Button
+                    }
+                    if (portNum == null || portNum <= 0 || portNum > 65535) {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Introduce un número de puerto válido (1 - 65535).")
+                        }
+                        return@Button
+                    }
+                    if (userClean.isBlank()) {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("El nombre de usuario es obligatorio.")
+                        }
+                        return@Button
+                    }
+
                     val newConfig = currentConfig.copy(
-                        host = host.trim(),
-                        port = port,
-                        username = username.trim(),
+                        host = hostClean,
+                        port = portNum,
+                        username = userClean,
                         authType = authType,
                         password = password,
                         privateKey = privateKey.trim(),
                         passphrase = passphrase
                     )
                     viewModel.saveSshConfig(newConfig)
+                    // Return to deck panel
+                    onNavigateBack()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = TerminalGreen),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("save_settings_button")
             ) {
-                Icon(Icons.Default.Save, contentDescription = null, tint = Color(0xFF003822))
+                Icon(Icons.Default.Save, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Guardar ajustes", color = Color(0xFF003822), fontWeight = FontWeight.Bold)
+                Text("Guardar ajustes", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -413,7 +517,6 @@ fun SettingsScreen(
             // Action: Test Connection
             Button(
                 onClick = {
-                    // Save first, then test
                     val port = portStr.toIntOrNull() ?: 8022
                     viewModel.saveSshConfig(
                         currentConfig.copy(
@@ -429,7 +532,7 @@ fun SettingsScreen(
                     viewModel.testConnection()
                 },
                 enabled = !isTesting,
-                colors = ButtonDefaults.buttonColors(containerColor = SlateDark800),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("test_connection_button")
@@ -437,15 +540,15 @@ fun SettingsScreen(
                 if (isTesting) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(18.dp),
-                        color = TerminalCyan,
+                        color = MaterialTheme.colorScheme.primary,
                         strokeWidth = 2.dp
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Probando conexión SSH...", color = Color.White)
+                    Text("Probando conexión SSH...", color = MaterialTheme.colorScheme.onSurface)
                 } else {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = TerminalCyan)
+                    Icon(Icons.Default.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Probar conexión SSH", color = Color.White)
+                    Text("Probar conexión SSH", color = MaterialTheme.colorScheme.onSurface)
                 }
             }
 
@@ -475,7 +578,7 @@ fun SettingsScreen(
                             text = result,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp,
-                            color = Color.White
+                            color = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 }
@@ -488,27 +591,27 @@ fun SettingsScreen(
                 text = "Validación de Huella del Servidor (TOFU)",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = SlateDark900),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 shape = RoundedCornerShape(10.dp)
             ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Text(
                         text = "Huella registrada:",
                         fontSize = 12.sp,
-                        color = Color(0xFF8B949E)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
                         text = currentConfig.knownHostFingerprint.ifBlank { "Sin registrar (se guardará en la 1ª conexión exitosa)" },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        color = if (currentConfig.knownHostFingerprint.isNotBlank()) TerminalCyan else Color(0xFF6E7681),
+                        color = if (currentConfig.knownHostFingerprint.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 4.dp)
                     )
                     if (currentConfig.knownHostFingerprint.isNotBlank()) {
@@ -532,7 +635,7 @@ fun SettingsScreen(
                 text = "Respaldo y Botones",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -543,7 +646,7 @@ fun SettingsScreen(
             ) {
                 OutlinedButton(
                     onClick = {
-                        val json = viewModel.exportButtonsJson()
+                        val json = viewModel.exportDataJson()
                         viewModel.openDialog(DeckDialog.ExportJson(json))
                     },
                     modifier = Modifier.weight(1f)
@@ -567,12 +670,12 @@ fun SettingsScreen(
 
             OutlinedButton(
                 onClick = { viewModel.restorePreloadedButtons() },
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFC9D1D9)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Restaurar botones de ejemplo predeterminados")
+                Text("Restaurar botones y pestañas predeterminados")
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -590,7 +693,7 @@ fun SettingsScreen(
         is DeckDialog.ImportJson -> {
             ImportJsonDialog(
                 onDismiss = { viewModel.dismissDialog() },
-                onImport = { viewModel.importButtonsJson(it) }
+                onImport = { viewModel.importDataJson(it) }
             )
         }
         else -> {}

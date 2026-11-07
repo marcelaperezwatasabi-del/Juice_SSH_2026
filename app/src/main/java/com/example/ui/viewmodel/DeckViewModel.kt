@@ -4,14 +4,18 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.AppDatabase
+import com.example.data.model.Category
 import com.example.data.model.ConnectionStatus
 import com.example.data.model.ConsoleLine
 import com.example.data.model.DeckButton
 import com.example.data.model.ExecutionHistory
 import com.example.data.model.SshConfig
+import com.example.data.preferences.AppThemeMode
+import com.example.data.preferences.ThemePreferences
 import com.example.data.repository.DeckRepository
 import com.example.data.security.SecureStorage
 import com.example.data.ssh.SshClientManager
+import com.example.ui.dialogs.DeckDialog
 import com.example.util.HapticManager
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +26,6 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import com.example.ui.dialogs.DeckDialog
 
 class DeckViewModel(application: Application) : AndroidViewModel(application) {
 
@@ -33,7 +36,8 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         val database = AppDatabase.getInstance(application)
         val secureStorage = SecureStorage(application)
         val sshClientManager = SshClientManager(secureStorage)
-        repository = DeckRepository(database, secureStorage, sshClientManager)
+        val themePreferences = ThemePreferences(application)
+        repository = DeckRepository(database, secureStorage, sshClientManager, themePreferences)
     }
 
     val buttons: StateFlow<List<DeckButton>> = repository.allButtons
@@ -42,17 +46,18 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     val history: StateFlow<List<ExecutionHistory>> = repository.allHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _selectedCategory = MutableStateFlow("Todos")
-    val selectedCategory: StateFlow<String> = _selectedCategory.asStateFlow()
+    val categories: StateFlow<List<Category>> = repository.allCategories
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val filteredButtons: StateFlow<List<DeckButton>> = combine(buttons, _selectedCategory) { list, cat ->
-        if (cat == "Todos") list else list.filter { it.category.equals(cat, ignoreCase = true) }
+    val themeMode: StateFlow<AppThemeMode> = repository.themeMode
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppThemeMode.DARK)
+
+    private val _selectedCategoryId = MutableStateFlow(-1L) // -1L = "Todos"
+    val selectedCategoryId: StateFlow<Long> = _selectedCategoryId.asStateFlow()
+
+    val filteredButtons: StateFlow<List<DeckButton>> = combine(buttons, _selectedCategoryId) { list, catId ->
+        if (catId == -1L) list else list.filter { it.categoryId == catId }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val categories: StateFlow<List<String>> = buttons.combine(MutableStateFlow(Unit)) { list, _ ->
-        val cats = list.map { it.category.trim() }.filter { it.isNotBlank() }.distinct()
-        listOf("Todos") + cats
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), listOf("Todos"))
 
     private val _connectionStatus = MutableStateFlow(ConnectionStatus.DISCONNECTED)
     val connectionStatus: StateFlow<ConnectionStatus> = _connectionStatus.asStateFlow()
@@ -108,8 +113,14 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun selectCategory(category: String) {
-        _selectedCategory.value = category
+    fun setThemeMode(mode: AppThemeMode) {
+        viewModelScope.launch {
+            repository.setThemeMode(mode)
+        }
+    }
+
+    fun selectCategory(categoryId: Long) {
+        _selectedCategoryId.value = categoryId
     }
 
     fun setQuickCommand(command: String) {
@@ -260,7 +271,6 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun appendConsoleLine(line: ConsoleLine) {
         val current = _consoleLines.value
-        // Keep max 600 lines in console buffer to ensure high performance
         val updated = if (current.size > 600) {
             current.drop(100) + line
         } else {
@@ -290,11 +300,73 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun moveButtonToCategory(buttonId: Long, category: Category) {
+        viewModelScope.launch {
+            repository.moveButtonToCategory(buttonId, category)
+            _toastMessage.value = "Botón movido a '${category.name}'"
+        }
+    }
+
+    // --- Category Management ---
+
+    fun saveCategory(category: Category) {
+        viewModelScope.launch {
+            val id = repository.saveCategory(category)
+            _toastMessage.value = "Pestaña '${category.name}' guardada"
+            _selectedCategoryId.value = id
+        }
+    }
+
+    fun moveCategoryLeft(category: Category) {
+        val list = categories.value.toMutableList()
+        val index = list.indexOfFirst { it.id == category.id }
+        if (index > 0) {
+            val prev = list[index - 1]
+            list[index - 1] = category
+            list[index] = prev
+            viewModelScope.launch {
+                repository.reorderCategories(list)
+            }
+        }
+    }
+
+    fun moveCategoryRight(category: Category) {
+        val list = categories.value.toMutableList()
+        val index = list.indexOfFirst { it.id == category.id }
+        if (index >= 0 && index < list.size - 1) {
+            val next = list[index + 1]
+            list[index + 1] = category
+            list[index] = next
+            viewModelScope.launch {
+                repository.reorderCategories(list)
+            }
+        }
+    }
+
+    fun promptDeleteCategory(category: Category) {
+        viewModelScope.launch {
+            val count = repository.getButtonsCountForCategory(category.id)
+            _activeDialog.value = DeckDialog.DeleteCategory(category, count)
+        }
+    }
+
+    fun deleteCategory(category: Category, moveButtonsToUncategorized: Boolean) {
+        viewModelScope.launch {
+            repository.deleteCategory(category, moveButtonsToUncategorized)
+            if (_selectedCategoryId.value == category.id) {
+                _selectedCategoryId.value = -1L
+            }
+            _toastMessage.value = "Pestaña '${category.name}' eliminada"
+        }
+    }
+
+    // --- SSH and Settings ---
+
     fun saveSshConfig(config: SshConfig) {
         repository.saveSshConfig(config)
         _sshConfig.value = config
         _connectionStatus.value = ConnectionStatus.DISCONNECTED
-        _toastMessage.value = "Configuración SSH guardada"
+        _toastMessage.value = "Ajustes guardados"
     }
 
     fun testConnection() {
@@ -328,15 +400,15 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun exportButtonsJson(): String {
-        return repository.exportButtonsToJson(buttons.value)
+    fun exportDataJson(): String {
+        return repository.exportDataToJson(categories.value, buttons.value)
     }
 
-    fun importButtonsJson(jsonStr: String) {
+    fun importDataJson(jsonStr: String) {
         viewModelScope.launch {
             try {
-                val count = repository.importButtonsFromJson(jsonStr)
-                _toastMessage.value = "Se importaron $count botones con éxito"
+                val count = repository.importDataFromJson(jsonStr)
+                _toastMessage.value = "Importación completada ($count elementos)"
             } catch (e: Exception) {
                 _toastMessage.value = "Error al importar JSON: ${e.message}"
             }

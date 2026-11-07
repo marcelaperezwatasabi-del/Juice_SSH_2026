@@ -1,15 +1,11 @@
 package com.example.ui.theme
 
-import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import com.example.data.preferences.AppThemeMode
 
 private val DarkColorScheme = darkColorScheme(
     primary = TerminalCyan,
@@ -57,19 +53,38 @@ private val LightColorScheme = lightColorScheme(
     onError = Color.White
 )
 
+private val AmberColorScheme = darkColorScheme(
+    primary = AmberPrimary,
+    onPrimary = Color(0xFF3E2700),
+    primaryContainer = Color(0xFF593A00),
+    onPrimaryContainer = Color(0xFFFFDF9E),
+    secondary = AmberSecondary,
+    onSecondary = Color(0xFF432C00),
+    secondaryContainer = Color(0xFF604100),
+    onSecondaryContainer = Color(0xFFFFE082),
+    tertiary = Color(0xFFFF8F00),
+    onTertiary = Color(0xFF3E2000),
+    background = AmberDark950,
+    onBackground = AmberCream,
+    surface = AmberDark900,
+    onSurface = AmberCream,
+    surfaceVariant = AmberDark800,
+    onSurfaceVariant = AmberCreamMuted,
+    outline = AmberDark600,
+    outlineVariant = AmberDark700,
+    error = Color(0xFFFF6B6B),
+    onError = Color(0xFF680005)
+)
+
 @Composable
 fun TermuxDeckTheme(
-    darkTheme: Boolean = true, // Dark mode by default for terminal app
-    dynamicColor: Boolean = false, // Keep sleek custom terminal colors
+    themeMode: AppThemeMode = AppThemeMode.DARK,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val colorScheme = when (themeMode) {
+        AppThemeMode.DARK -> DarkColorScheme
+        AppThemeMode.LIGHT -> LightColorScheme
+        AppThemeMode.AMBER -> AmberColorScheme
     }
 
     MaterialTheme(

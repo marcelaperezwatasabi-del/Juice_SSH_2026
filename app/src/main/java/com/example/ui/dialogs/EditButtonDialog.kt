@@ -20,10 +20,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExposedDropdownMenuBox
+import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -46,23 +52,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.model.Category
 import com.example.data.model.DeckButton
 import com.example.ui.theme.PaletteColors
-import com.example.ui.theme.SlateDark800
-import com.example.ui.theme.SlateDark900
 import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
 import com.example.ui.theme.parseHexColor
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditButtonDialog(
     initialButton: DeckButton?,
-    existingCategories: List<String>,
+    categories: List<Category>,
     onDismiss: () -> Unit,
-    onSave: (DeckButton) -> Unit
+    onSave: (DeckButton) -> Unit,
+    onAddNewCategory: () -> Unit
 ) {
     var name by remember { mutableStateOf(initialButton?.name ?: "") }
-    var category by remember { mutableStateOf(initialButton?.category ?: "General") }
+    var selectedCategoryId by remember {
+        mutableStateOf(
+            initialButton?.categoryId ?: categories.firstOrNull()?.id ?: 0L
+        )
+    }
+    var selectedCategoryName by remember {
+        mutableStateOf(
+            initialButton?.category ?: categories.firstOrNull()?.name ?: "General"
+        )
+    }
+    var isCategoryDropdownExpanded by remember { mutableStateOf(false) }
+
     var command by remember { mutableStateOf(initialButton?.command ?: "") }
     var selectedColorHex by remember { mutableStateOf(initialButton?.colorHex ?: "#10B981") }
     var isNohup by remember { mutableStateOf(initialButton?.isNohup ?: false) }
@@ -79,7 +97,7 @@ fun EditButtonDialog(
                 text = if (isEdit) "Editar botón" else "Nuevo botón de comando",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
@@ -95,9 +113,9 @@ fun EditButtonDialog(
                     label = { Text("Nombre del botón") },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -106,45 +124,78 @@ fun EditButtonDialog(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Category with suggestions
-                OutlinedTextField(
-                    value = category,
-                    onValueChange = { category = it },
-                    label = { Text("Categoría (ej: ntfy, Sistema, Bots)") },
-                    singleLine = true,
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
-                    ),
+                // Category Dropdown
+                ExposedDropdownMenuBox(
+                    expanded = isCategoryDropdownExpanded,
+                    onExpandedChange = { isCategoryDropdownExpanded = !isCategoryDropdownExpanded },
                     modifier = Modifier.fillMaxWidth()
-                )
-
-                // Category chips quick select
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    val quickCats = (listOf("ntfy", "Sistema", "Bots", "Red") + existingCategories)
-                        .filter { it != "Todos" }
-                        .distinct()
-                    quickCats.forEach { cat ->
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (category == cat) TerminalCyan.copy(alpha = 0.25f) else SlateDark800)
-                                .clickable { category = cat }
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
-                        ) {
-                            Text(
-                                text = cat,
-                                fontSize = 11.sp,
-                                color = if (category == cat) TerminalCyan else Color(0xFFC9D1D9)
+                    OutlinedTextField(
+                        value = selectedCategoryName,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Pestaña / Categoría") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isCategoryDropdownExpanded) },
+                        leadingIcon = {
+                            val catColor = parseHexColor(
+                                categories.find { it.id == selectedCategoryId }?.colorHex ?: "#10B981"
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(14.dp)
+                                    .background(catColor, CircleShape)
+                            )
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier
+                            .menuAnchor()
+                            .fillMaxWidth()
+                            .testTag("category_dropdown")
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = isCategoryDropdownExpanded,
+                        onDismissRequest = { isCategoryDropdownExpanded = false }
+                    ) {
+                        categories.forEach { cat ->
+                            val color = parseHexColor(cat.colorHex)
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .background(color, CircleShape)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(cat.name)
+                                    }
+                                },
+                                onClick = {
+                                    selectedCategoryId = cat.id
+                                    selectedCategoryName = cat.name
+                                    isCategoryDropdownExpanded = false
+                                }
                             )
                         }
+
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(Icons.Default.Add, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text("Nueva pestaña…", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                                }
+                            },
+                            onClick = {
+                                isCategoryDropdownExpanded = false
+                                onAddNewCategory()
+                            }
+                        )
                     }
                 }
 
@@ -154,7 +205,7 @@ fun EditButtonDialog(
                 Text(
                     text = "Color del botón",
                     style = MaterialTheme.typography.labelMedium,
-                    color = Color(0xFF8B949E)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Row(
                     modifier = Modifier
@@ -180,7 +231,7 @@ fun EditButtonDialog(
                             contentAlignment = Alignment.Center
                         ) {
                             if (isSelected) {
-                                androidx.compose.material3.Icon(
+                                Icon(
                                     imageVector = Icons.Default.Check,
                                     contentDescription = "Seleccionado",
                                     tint = Color.White,
@@ -211,12 +262,12 @@ fun EditButtonDialog(
                     textStyle = androidx.compose.ui.text.TextStyle(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -234,8 +285,8 @@ fun EditButtonDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Ejecutar en segundo plano (nohup)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)
-                        Text("Envuelve en nohup ... > ~/logs/<nombre>.log 2>&1 &", fontSize = 11.sp, color = Color(0xFF8B949E))
+                        Text("Ejecutar en segundo plano (nohup)", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Envuelve en nohup ... > ~/logs/<nombre>.log 2>&1 &", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = isNohup,
@@ -253,8 +304,8 @@ fun EditButtonDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Pedir confirmación antes de ejecutar", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)
-                        Text("Muestra un diálogo de seguridad al pulsar", fontSize = 11.sp, color = Color(0xFF8B949E))
+                        Text("Pedir confirmación antes de ejecutar", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Muestra un diálogo de seguridad al pulsar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = confirmBeforeRun,
@@ -272,8 +323,8 @@ fun EditButtonDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Ejecutar al abrir la app", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = Color.White)
-                        Text("Ideal para arrancar servicios al iniciar", fontSize = 11.sp, color = Color(0xFF8B949E))
+                        Text("Ejecutar al abrir la app", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface)
+                        Text("Ideal para arrancar servicios al iniciar", fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(
                         checked = runOnAppOpen,
@@ -290,9 +341,9 @@ fun EditButtonDialog(
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -305,9 +356,10 @@ fun EditButtonDialog(
                 onClick = {
                     if (name.isNotBlank() && command.isNotBlank()) {
                         val timeout = timeoutStr.toIntOrNull() ?: 0
-                        val updated = (initialButton ?: DeckButton(name = name, category = category, command = command)).copy(
+                        val updated = (initialButton ?: DeckButton(name = name, command = command)).copy(
                             name = name.trim(),
-                            category = category.trim().ifBlank { "General" },
+                            category = selectedCategoryName,
+                            categoryId = selectedCategoryId,
                             command = command.trim(),
                             colorHex = selectedColorHex,
                             isNohup = isNohup,
@@ -320,18 +372,18 @@ fun EditButtonDialog(
                     }
                 },
                 enabled = name.isNotBlank() && command.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = TerminalGreen),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 modifier = Modifier.testTag("save_button_submit")
             ) {
-                Text("Guardar", color = Color(0xFF003822), fontWeight = FontWeight.Bold)
+                Text("Guardar", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = Color(0xFF8B949E))
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        containerColor = SlateDark900,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp)
     )
 }

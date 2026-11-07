@@ -47,10 +47,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.ui.dialogs.DeckDialog
 import com.example.ui.dialogs.HistoryDetailDialog
-import com.example.ui.theme.SlateDark800
-import com.example.ui.theme.SlateDark900
-import com.example.ui.theme.SlateDark950
-import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
 import com.example.ui.theme.TerminalRed
 import com.example.ui.viewmodel.DeckViewModel
@@ -71,16 +67,16 @@ fun HistoryScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = SlateDark950,
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text("Historial de Ejecuciones", fontWeight = FontWeight.Bold, color = Color.White) },
+                title = { Text("Historial de Ejecuciones", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Volver",
-                            tint = Color.White
+                            tint = MaterialTheme.colorScheme.onSurface
                         )
                     }
                 },
@@ -98,7 +94,7 @@ fun HistoryScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = SlateDark900)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
     ) { paddingValues ->
@@ -113,20 +109,20 @@ fun HistoryScreen(
                     Icon(
                         imageVector = Icons.Default.History,
                         contentDescription = null,
-                        tint = Color(0xFF484F58),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.size(56.dp)
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "No hay ejecuciones registradas todavía",
                         style = MaterialTheme.typography.titleMedium,
-                        color = Color(0xFF8B949E)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Los comandos que lances por SSH aparecerán aquí con su salida y duración.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF6E7681)
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                 }
             }
@@ -147,7 +143,7 @@ fun HistoryScreen(
                             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp))
                             .clickable { viewModel.openDialog(DeckDialog.HistoryDetail(item)) }
                             .testTag("history_item_${item.id}"),
-                        colors = CardDefaults.cardColors(containerColor = SlateDark900)
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
                         Row(
                             modifier = Modifier
@@ -176,14 +172,14 @@ fun HistoryScreen(
                                         text = item.buttonName,
                                         style = MaterialTheme.typography.titleSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = dateFormat.format(Date(item.timestamp)),
                                         fontSize = 11.sp,
-                                        color = Color(0xFF8B949E)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
 
@@ -193,7 +189,7 @@ fun HistoryScreen(
                                     text = item.command.lines().firstOrNull()?.trim() ?: "",
                                     fontFamily = FontFamily.Monospace,
                                     fontSize = 11.sp,
-                                    color = TerminalCyan,
+                                    color = MaterialTheme.colorScheme.primary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -220,7 +216,7 @@ fun HistoryScreen(
                                     Text(
                                         text = "Duración: ${(item.durationMs / 1000.0)}s",
                                         fontSize = 11.sp,
-                                        color = Color(0xFF8B949E)
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
                             }

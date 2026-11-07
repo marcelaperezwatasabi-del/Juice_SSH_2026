@@ -49,11 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.DeckButton
 import com.example.data.model.ExecutionHistory
-import com.example.ui.theme.SlateDark800
-import com.example.ui.theme.SlateDark900
-import com.example.ui.theme.SlateDark950
 import com.example.ui.theme.TerminalAmber
-import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
 import com.example.ui.theme.TerminalRed
 import java.text.SimpleDateFormat
@@ -80,14 +76,14 @@ fun ConfirmExecutionDialog(
             Text(
                 text = "¿Ejecutar '${button.name}'?",
                 fontWeight = FontWeight.Bold,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             )
         },
         text = {
             Column {
                 Text(
                     text = "Este botón está configurado para requerir confirmación antes de lanzarse por SSH.",
-                    color = Color(0xFFC9D1D9),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -95,14 +91,14 @@ fun ConfirmExecutionDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(SlateDark950)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(8.dp)
                 ) {
                     Text(
                         text = button.command,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp,
-                        color = TerminalCyan
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -113,17 +109,17 @@ fun ConfirmExecutionDialog(
                     onConfirm()
                     onDismiss()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = TerminalGreen)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Ejecutar ahora", color = Color(0xFF003822), fontWeight = FontWeight.Bold)
+                Text("Ejecutar ahora", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = Color(0xFF8B949E))
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        containerColor = SlateDark900,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp)
     )
 }
@@ -147,7 +143,7 @@ fun HistoryDetailDialog(
                     text = item.buttonName,
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                    color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
                 Box(
@@ -174,7 +170,7 @@ fun HistoryDetailDialog(
                 Text(
                     text = "Fecha: ${dateFormat.format(Date(item.timestamp))} • Duración: ${(item.durationMs / 1000.0)}s",
                     fontSize = 12.sp,
-                    color = Color(0xFF8B949E)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
@@ -183,20 +179,20 @@ fun HistoryDetailDialog(
                     text = "Comando ejecutado:",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .background(SlateDark800)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(8.dp)
                 ) {
                     Text(
                         text = item.command,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        color = TerminalCyan
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
 
@@ -206,7 +202,7 @@ fun HistoryDetailDialog(
                     text = "Salida completa:",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = MaterialTheme.colorScheme.onSurface
                 )
 
                 Box(
@@ -214,7 +210,7 @@ fun HistoryDetailDialog(
                         .fillMaxWidth()
                         .heightIn(max = 240.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(SlateDark950)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(8.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
@@ -222,7 +218,7 @@ fun HistoryDetailDialog(
                         text = item.output.ifBlank { "(Sin salida)" },
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        color = Color(0xFFE2E8F0)
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
             }
@@ -235,19 +231,19 @@ fun HistoryDetailDialog(
                     clipboard.setPrimaryClip(clip)
                     Toast.makeText(context, "Salida copiada", Toast.LENGTH_SHORT).show()
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = SlateDark800)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = TerminalCyan, modifier = Modifier.size(16.dp))
+                Icon(Icons.Default.ContentCopy, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Copiar salida", color = Color.White)
+                Text("Copiar salida", color = MaterialTheme.colorScheme.onPrimary)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cerrar", color = Color(0xFF8B949E))
+                Text("Cerrar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        containerColor = SlateDark900,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp)
     )
 }
@@ -261,12 +257,12 @@ fun ExportJsonDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Exportar botones a JSON", fontWeight = FontWeight.Bold, color = Color.White) },
+        title = { Text("Exportar botones y pestañas a JSON", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
         text = {
             Column {
                 Text(
-                    text = "Copia este JSON o compártelo para respaldar o transferir tu configuración de botones.",
-                    color = Color(0xFFC9D1D9),
+                    text = "Copia este JSON o compártelo para respaldar o transferir todas tus pestañas y botones.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -275,7 +271,7 @@ fun ExportJsonDialog(
                         .fillMaxWidth()
                         .heightIn(max = 200.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(SlateDark950)
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(8.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
@@ -283,7 +279,7 @@ fun ExportJsonDialog(
                         text = jsonContent,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        color = TerminalCyan
+                        color = MaterialTheme.colorScheme.primary
                     )
                 }
             }
@@ -314,20 +310,20 @@ fun ExportJsonDialog(
                         Toast.makeText(context, "JSON copiado al portapapeles", Toast.LENGTH_SHORT).show()
                         onDismiss()
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = TerminalGreen)
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
                 ) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color(0xFF003822))
+                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onPrimary)
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Copiar", color = Color(0xFF003822), fontWeight = FontWeight.Bold)
+                    Text("Copiar", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cerrar", color = Color(0xFF8B949E))
+                Text("Cerrar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        containerColor = SlateDark900,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp)
     )
 }
@@ -341,30 +337,30 @@ fun ImportJsonDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Importar botones desde JSON", fontWeight = FontWeight.Bold, color = Color.White) },
+        title = { Text("Importar desde JSON", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface) },
         text = {
             Column {
                 Text(
-                    text = "Pega aquí el contenido JSON exportado previamente. Los botones se añadirán a tu lista existente.",
-                    color = Color(0xFFC9D1D9),
+                    text = "Pega aquí el contenido JSON exportado previamente. Las pestañas y botones se añadirán a tu configuración actual.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedTextField(
                     value = jsonText,
                     onValueChange = { jsonText = it },
-                    placeholder = { Text("[{\"name\": \"...\", ...}]", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Color(0xFF6E7681)) },
+                    placeholder = { Text("{\"categories\": [...], \"buttons\": [...]}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Color(0xFF6E7681)) },
                     minLines = 6,
                     maxLines = 10,
                     textStyle = androidx.compose.ui.text.TextStyle(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
-                        color = Color.White
+                        color = MaterialTheme.colorScheme.onSurface
                     ),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerminalCyan,
-                        focusedContainerColor = SlateDark800,
-                        unfocusedContainerColor = SlateDark800
+                        focusedBorderColor = MaterialTheme.colorScheme.primary,
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -379,17 +375,17 @@ fun ImportJsonDialog(
                     }
                 },
                 enabled = jsonText.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = TerminalGreen)
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
             ) {
-                Text("Importar", color = Color(0xFF003822), fontWeight = FontWeight.Bold)
+                Text("Importar", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = Color(0xFF8B949E))
+                Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        containerColor = SlateDark900,
+        containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp)
     )
 }

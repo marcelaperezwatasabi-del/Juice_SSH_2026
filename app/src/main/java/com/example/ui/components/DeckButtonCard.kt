@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Schedule
@@ -46,8 +47,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.DeckButton
-import com.example.ui.theme.SlateDark800
-import com.example.ui.theme.SlateDark900
 import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalRed
 import com.example.ui.theme.parseHexColor
@@ -61,6 +60,7 @@ fun DeckButtonCard(
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onMoveToCategory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val accentColor = remember(button.colorHex) { parseHexColor(button.colorHex) }
@@ -81,9 +81,9 @@ fun DeckButtonCard(
             )
             .testTag("deck_button_${button.id}"),
         colors = CardDefaults.cardColors(
-            containerColor = if (isExecuting) SlateDark800 else SlateDark900
+            containerColor = if (isExecuting) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(
             modifier = Modifier
@@ -117,7 +117,7 @@ fun DeckButtonCard(
                             text = "nohup",
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace,
-                            color = TerminalCyan,
+                            color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.padding(end = 4.dp)
                         )
                     }
@@ -125,7 +125,7 @@ fun DeckButtonCard(
                         Icon(
                             imageVector = Icons.Default.Schedule,
                             contentDescription = "Timeout ${button.timeoutSeconds}s",
-                            tint = Color(0xFF8B949E),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
                                 .size(13.dp)
                                 .padding(end = 4.dp)
@@ -146,7 +146,7 @@ fun DeckButtonCard(
                 text = button.name,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -158,7 +158,7 @@ fun DeckButtonCard(
                 text = button.command.lines().firstOrNull()?.trim() ?: "",
                 fontFamily = FontFamily.Monospace,
                 fontSize = 11.sp,
-                color = Color(0xFF8B949E),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -201,11 +201,21 @@ fun DeckButtonCard(
                 DropdownMenuItem(
                     text = { Text("Editar") },
                     leadingIcon = {
-                        Icon(Icons.Default.Edit, contentDescription = null, tint = TerminalCyan)
+                        Icon(Icons.Default.Edit, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                     },
                     onClick = {
                         showMenu = false
                         onEdit()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Mover a…") },
+                    leadingIcon = {
+                        Icon(Icons.Default.DriveFileMove, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    onClick = {
+                        showMenu = false
+                        onMoveToCategory()
                     }
                 )
                 DropdownMenuItem(

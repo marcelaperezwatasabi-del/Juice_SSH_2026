@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -29,9 +30,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.SlateDark800
-import com.example.ui.theme.SlateDark900
-import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
 
 @Composable
@@ -46,7 +44,7 @@ fun QuickCommandBar(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(SlateDark900)
+            .background(MaterialTheme.colorScheme.surface)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -58,21 +56,21 @@ fun QuickCommandBar(
                     text = "Comando rápido (ej: whoami)...",
                     fontFamily = FontFamily.Monospace,
                     fontSize = 13.sp,
-                    color = Color(0xFF6E7681)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
             },
             singleLine = true,
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 13.sp,
-                color = Color.White
+                color = MaterialTheme.colorScheme.onSurface
             ),
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = TerminalCyan,
-                unfocusedBorderColor = Color(0xFF30363D),
-                focusedContainerColor = SlateDark800,
-                unfocusedContainerColor = SlateDark800
+                focusedBorderColor = MaterialTheme.colorScheme.primary,
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
             ),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
             keyboardActions = KeyboardActions(onGo = { onExecute() }),
@@ -89,10 +87,10 @@ fun QuickCommandBar(
             onClick = onSaveAsButton,
             enabled = command.isNotBlank(),
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = SlateDark800,
-                contentColor = TerminalCyan,
-                disabledContainerColor = SlateDark800.copy(alpha = 0.5f),
-                disabledContentColor = Color(0xFF484F58)
+                containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.primary,
+                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
             ),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
@@ -113,10 +111,10 @@ fun QuickCommandBar(
             onClick = onExecute,
             enabled = command.isNotBlank() && !isExecuting,
             colors = IconButtonDefaults.filledIconButtonColors(
-                containerColor = TerminalGreen,
-                contentColor = Color(0xFF003822),
-                disabledContainerColor = Color(0xFF238636).copy(alpha = 0.3f),
-                disabledContentColor = Color(0xFF8B949E)
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                disabledContainerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f),
+                disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
             ),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
