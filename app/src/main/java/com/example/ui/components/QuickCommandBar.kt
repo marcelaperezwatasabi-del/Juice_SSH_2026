@@ -4,18 +4,18 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BookmarkAdd
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -24,13 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.TerminalGreen
 
 @Composable
 fun QuickCommandBar(
@@ -59,12 +56,30 @@ fun QuickCommandBar(
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
                 )
             },
-            singleLine = true,
+            singleLine = false,
+            maxLines = 3,
             textStyle = androidx.compose.ui.text.TextStyle(
                 fontFamily = FontFamily.Monospace,
                 fontSize = 13.sp,
                 color = MaterialTheme.colorScheme.onSurface
             ),
+            trailingIcon = if (command.isNotEmpty()) {
+                {
+                    IconButton(
+                        onClick = { onCommandChange("") },
+                        modifier = Modifier.testTag("clear_quick_command_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Despejar comando",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+            } else {
+                null
+            },
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = MaterialTheme.colorScheme.primary,
@@ -72,11 +87,9 @@ fun QuickCommandBar(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
             ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { onExecute() }),
             modifier = Modifier
                 .weight(1f)
-                .height(50.dp)
+                .heightIn(min = 50.dp)
                 .testTag("quick_command_input")
         )
 
@@ -94,7 +107,7 @@ fun QuickCommandBar(
             ),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
-                .size(46.dp)
+                .size(48.dp)
                 .testTag("save_quick_command_button")
         ) {
             Icon(
@@ -118,7 +131,7 @@ fun QuickCommandBar(
             ),
             shape = RoundedCornerShape(10.dp),
             modifier = Modifier
-                .size(46.dp)
+                .size(48.dp)
                 .testTag("execute_quick_command_button")
         ) {
             Icon(

@@ -40,10 +40,11 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -240,23 +241,6 @@ fun DeckScreen(
                     containerColor = MaterialTheme.colorScheme.surface
                 )
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = { viewModel.openDialog(DeckDialog.CreateButton) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .padding(bottom = if (isConsoleExpanded) 290.dp else 100.dp)
-                    .testTag("fab_add_button")
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Nuevo botón",
-                    modifier = Modifier.size(28.dp)
-                )
-            }
         }
     ) { paddingValues ->
         Column(
@@ -475,6 +459,59 @@ fun DeckScreen(
                 }
             }
 
+            // Action strip directly below category tabs for adding a new button without overlapping command input
+            val currentTab = tabItems.getOrNull(pagerState.currentPage)
+            val currentTabButtonCount = if (currentTab == null || currentTab.id == Category.ALL_CATEGORY_ID) {
+                allButtons.size
+            } else {
+                allButtons.count { it.categoryId == currentTab.id }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = MaterialTheme.colorScheme.surface
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (currentTab == null || currentTab.id == Category.ALL_CATEGORY_ID) {
+                            "Todos • $currentTabButtonCount botón(es)"
+                        } else {
+                            "${currentTab.name} • $currentTabButtonCount botón(es)"
+                        },
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    FilledTonalButton(
+                        onClick = { viewModel.openDialog(DeckDialog.CreateButton) },
+                        shape = RoundedCornerShape(10.dp),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.15f),
+                            contentColor = MaterialTheme.colorScheme.primary
+                        ),
+                        modifier = Modifier.testTag("add_button_below_tabs")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Nuevo botón",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+
             // Horizontal Pager with 2-Column Buttons Grid per tab
             Box(
                 modifier = Modifier
@@ -578,10 +615,20 @@ fun DeckScreen(
     // Active Dialogs
     when (val dialog = activeDialog) {
         is DeckDialog.CreateButton -> {
+            val activeTab = tabItems.getOrNull(pagerState.currentPage)
+            val prefillCat = if (activeTab != null && activeTab.id != Category.ALL_CATEGORY_ID) activeTab else null
+            val initialPrefill = if (quickCommand.isNotBlank() || prefillCat != null) {
+                DeckButton(
+                    name = "",
+                    command = quickCommand,
+                    categoryId = prefillCat?.id ?: 0L,
+                    category = prefillCat?.name ?: "",
+                    deviceId = activeDevice.id
+                )
+            } else null
+
             EditButtonDialog(
-                initialButton = if (quickCommand.isNotBlank()) {
-                    DeckButton(name = "", command = quickCommand, deviceId = activeDevice.id)
-                } else null,
+                initialButton = initialPrefill,
                 categories = categories,
                 devices = devices,
                 activeDeviceId = activeDevice.id,
