@@ -139,4 +139,19 @@ class ExampleUnitTest {
     assertTrue(buttons[2].isSharedAcrossAllDevices())
     assertTrue(!buttons[0].isSharedAcrossAllDevices())
   }
+
+  @Test
+  fun testDeviceScopedCategoriesStartsEmptyForNewDevice() {
+    val defaultDeviceCats = AppDatabase.getPreloadedCategories()
+    val newDeviceId = "brand_new_device_123"
+    val allCategories = defaultDeviceCats + listOf(
+      Category(id = 10L, name = "Docker", deviceId = "other_device")
+    )
+
+    val newDeviceTabs = allCategories.filter { it.deviceId == newDeviceId }
+    val defaultDeviceTabs = allCategories.filter { it.deviceId == SshConfig.DEFAULT_DEVICE_ID }
+
+    assertEquals(0, newDeviceTabs.size)
+    assertEquals(3, defaultDeviceTabs.size)
+  }
 }

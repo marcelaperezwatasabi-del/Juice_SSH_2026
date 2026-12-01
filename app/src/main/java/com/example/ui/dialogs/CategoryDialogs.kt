@@ -271,16 +271,21 @@ fun MoveButtonDialog(
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                categories.forEach { cat ->
-                    val isCurrent = cat.id == button.categoryId
-                    val catColor = parseHexColor(cat.colorHex)
+                if (categories.isEmpty()) {
+                    Text(
+                        text = "Este dispositivo aún no tiene pestañas. Crea una con '+' en la barra superior.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        fontSize = 13.sp
+                    )
+                } else {
+                    val isCurrentlyUncategorized = button.categoryId == 0L || button.category.isBlank()
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
+                            .background(if (isCurrentlyUncategorized) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
                             .clickable {
-                                onSelectCategory(cat)
+                                onSelectCategory(Category(id = 0L, name = "", colorHex = "#64748B"))
                                 onDismiss()
                             }
                             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -291,21 +296,60 @@ fun MoveButtonDialog(
                             Box(
                                 modifier = Modifier
                                     .size(12.dp)
-                                    .background(catColor, CircleShape)
+                                    .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = cat.name,
-                                fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                text = "Sin pestaña (Solo en Todos)",
+                                fontWeight = if (isCurrentlyUncategorized) FontWeight.Bold else FontWeight.Normal,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
-                        if (isCurrent) {
+                        if (isCurrentlyUncategorized) {
                             Text(
                                 text = "(Actual)",
                                 fontSize = 11.sp,
                                 color = MaterialTheme.colorScheme.primary
                             )
+                        }
+                    }
+
+                    categories.forEach { cat ->
+                        val isCurrent = cat.id == button.categoryId
+                        val catColor = parseHexColor(cat.colorHex)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isCurrent) MaterialTheme.colorScheme.primary.copy(alpha = 0.15f) else Color.Transparent)
+                                .clickable {
+                                    onSelectCategory(cat)
+                                    onDismiss()
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .background(catColor, CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = cat.name,
+                                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                            if (isCurrent) {
+                                Text(
+                                    text = "(Actual)",
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
                 }

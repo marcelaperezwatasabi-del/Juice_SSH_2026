@@ -41,21 +41,43 @@ class DeckRepository(
     suspend fun getAppOpenButton(): DeckButton? = buttonDao.getAppOpenButton()
 
     suspend fun saveButton(button: DeckButton): Long {
-        // Ensure categoryId and deviceId are valid
-        var targetButton = if (button.deviceId.isBlank()) {
-            button.copy(deviceId = secureStorage.getActiveDeviceId())
+        val activeId = secureStorage.getActiveDeviceId()
+        val resolvedDeviceId = button.deviceId.ifBlank { activeId }
+        var targetButton = button.copy(deviceId = resolvedDeviceId)
+
+        if (targetButton.category.isBlank()) {
+            // Intentionally no tab ("Sin pestaña / Solo en Todos")
+            targetButton = targetButton.copy(categoryId = 0L, category = "")
         } else {
-            button
-        }
-        if (targetButton.categoryId == 0L && targetButton.category.isNotBlank()) {
-            val existing = categoryDao.getCategoryByName(targetButton.category)
-            if (existing != null) {
-                targetButton = targetButton.copy(categoryId = existing.id)
+            val categoryScopeDeviceId = if (resolvedDeviceId == DeckButton.ALL_DEVICES_ID) {
+                activeId
             } else {
-                val newCatId = categoryDao.insert(
-                    Category(name = targetButton.category, colorHex = targetButton.colorHex)
-                )
-                targetButton = targetButton.copy(categoryId = newCatId)
+                resolvedDeviceId
+            }
+            val existingById = if (targetButton.categoryId > 0L) {
+                categoryDao.getCategoryById(targetButton.categoryId)
+            } else {
+                null
+            }
+            val needsRelink = existingById == null ||
+                (resolvedDeviceId != DeckButton.ALL_DEVICES_ID && existingById.deviceId != categoryScopeDeviceId)
+
+            if (needsRelink) {
+                val matching = categoryDao.getCategoryByNameForDevice(targetButton.category, categoryScopeDeviceId)
+                if (matching != null) {
+                    targetButton = targetButton.copy(categoryId = matching.id, category = matching.name)
+                } else {
+                    val nextOrder = categoryDao.countForDevice(categoryScopeDeviceId)
+                    val newCatId = categoryDao.insert(
+                        Category(
+                            name = targetButton.category,
+                            colorHex = targetButton.colorHex,
+                            sortOrder = nextOrder,
+                            deviceId = categoryScopeDeviceId
+                        )
+                    )
+                    targetButton = targetButton.copy(categoryId = newCatId)
+                }
             }
         }
 
@@ -91,12 +113,19 @@ class DeckRepository(
     // --- Category Operations ---
 
     suspend fun saveCategory(category: Category): Long {
+        val targetDeviceId = category.deviceId.ifBlank { secureStorage.getActiveDeviceId() }
         return if (category.id == 0L) {
-            val existingCount = categoryDao.count()
-            categoryDao.insert(category.copy(sortOrder = existingCount))
+            val existingCount = categoryDao.countForDevice(targetDeviceId)
+            categoryDao.insert(
+                category.copy(
+                    deviceId = targetDeviceId,
+                    sortOrder = existingCount
+                )
+            )
         } else {
-            categoryDao.update(category)
-            category.id
+            val normalized = category.copy(deviceId = targetDeviceId)
+            categoryDao.update(normalized)
+            normalized.id
         }
     }
 
@@ -116,17 +145,24 @@ class DeckRepository(
 
     suspend fun deleteCategory(category: Category, moveButtonsToUncategorized: Boolean) {
         if (moveButtonsToUncategorized) {
-            // Find or create "Sin categoría"
-            var uncategorized = categoryDao.getCategoryByName("Sin categoría")
+            val scopeDeviceId = category.deviceId.ifBlank { secureStorage.getActiveDeviceId() }
+            var uncategorized = categoryDao.getCategoryByNameForDevice("Sin categoría", scopeDeviceId)
             if (uncategorized == null) {
                 val newId = categoryDao.insert(
                     Category(
                         name = "Sin categoría",
                         colorHex = "#64748B",
-                        sortOrder = 999
+                        sortOrder = 999,
+                        deviceId = scopeDeviceId
                     )
                 )
-                uncategorized = Category(id = newId, name = "Sin categoría", colorHex = "#64748B", sortOrder = 999)
+                uncategorized = Category(
+                    id = newId,
+                    name = "Sin categoría",
+                    colorHex = "#64748B",
+                    sortOrder = 999,
+                    deviceId = scopeDeviceId
+                )
             }
             buttonDao.moveButtonsToCategory(category.id, uncategorized.id, uncategorized.name)
         } else {
@@ -136,39 +172,69 @@ class DeckRepository(
     }
 
     suspend fun restoreDefaultButtons() {
-        val defaultCategories = AppDatabase.getPreloadedCategories()
-        categoryDao.insertAll(defaultCategories)
         val activeId = secureStorage.getActiveDeviceId()
-        val defaults = AppDatabase.getPreloadedButtons().map { it.copy(deviceId = activeId) }
+        val catIdMap = mutableMapOf<Long, Long>()
+        var nextSortOrder = categoryDao.countForDevice(activeId)
+
+        for (defCat in AppDatabase.getPreloadedCategories()) {
+            val existing = categoryDao.getCategoryByNameForDevice(defCat.name, activeId)
+            val realId = if (existing != null) {
+                existing.id
+            } else {
+                categoryDao.insert(
+                    defCat.copy(
+                        id = 0L,
+                        deviceId = activeId,
+                        sortOrder = nextSortOrder++
+                    )
+                )
+            }
+            catIdMap[defCat.id] = realId
+        }
+
+        val defaults = AppDatabase.getPreloadedButtons().map { defBtn ->
+            defBtn.copy(
+                id = 0L,
+                deviceId = activeId,
+                categoryId = catIdMap[defBtn.categoryId] ?: 0L
+            )
+        }
         buttonDao.insertAll(defaults)
     }
 
     suspend fun ensureInitialData() {
         val catCount = categoryDao.count()
-        if (catCount == 0) {
-            categoryDao.insertAll(AppDatabase.getPreloadedCategories())
-        }
         val btnCount = buttonDao.count()
-        if (btnCount == 0) {
+        if (catCount == 0 && btnCount == 0) {
+            categoryDao.insertAll(AppDatabase.getPreloadedCategories())
             buttonDao.insertAll(AppDatabase.getPreloadedButtons())
-        } else {
-            // Fix any buttons where categoryId is 0 or category link is missing
-            val existingCats = categoryDao.getAllCategoriesList()
-            val catMap = existingCats.associateBy { it.name }
+        } else if (btnCount > 0) {
+            // Only backfill buttons that have an explicit non-blank category name missing a valid categoryId
+            val existingCats = categoryDao.getAllCategoriesList().toMutableList()
             val allBtns = buttonDao.getAllButtonsList()
             allBtns.forEach { btn ->
-                if (btn.categoryId == 0L || !existingCats.any { it.id == btn.categoryId }) {
-                    val matchingCat = catMap[btn.category]
+                if (btn.category.isNotBlank() && (btn.categoryId == 0L || existingCats.none { it.id == btn.categoryId })) {
+                    val scopeDeviceId = if (btn.deviceId == DeckButton.ALL_DEVICES_ID || btn.deviceId.isBlank()) {
+                        SshConfig.DEFAULT_DEVICE_ID
+                    } else {
+                        btn.deviceId
+                    }
+                    val matchingCat = existingCats.firstOrNull {
+                        it.name == btn.category && it.deviceId == scopeDeviceId
+                    }
                     if (matchingCat != null) {
                         buttonDao.updateButtonCategory(btn.id, matchingCat.id, matchingCat.name)
-                    } else if (btn.category.isNotBlank()) {
-                        val newId = categoryDao.insert(
-                            Category(name = btn.category, colorHex = btn.colorHex, sortOrder = existingCats.size)
-                        )
-                        buttonDao.updateButtonCategory(btn.id, newId, btn.category)
                     } else {
-                        val defaultCat = existingCats.firstOrNull() ?: AppDatabase.getPreloadedCategories().first()
-                        buttonDao.updateButtonCategory(btn.id, defaultCat.id, defaultCat.name)
+                        val order = existingCats.count { it.deviceId == scopeDeviceId }
+                        val newCat = Category(
+                            name = btn.category,
+                            colorHex = btn.colorHex,
+                            sortOrder = order,
+                            deviceId = scopeDeviceId
+                        )
+                        val newId = categoryDao.insert(newCat)
+                        existingCats.add(newCat.copy(id = newId))
+                        buttonDao.updateButtonCategory(btn.id, newId, btn.category)
                     }
                 }
             }
@@ -205,6 +271,7 @@ class DeckRepository(
             return existingDevices
         }
         buttonDao.deleteByDeviceId(deviceId)
+        categoryDao.deleteByDeviceId(deviceId)
         val updated = secureStorage.deleteDevice(deviceId)
         sshClientManager.resetSession()
         return updated
@@ -263,24 +330,53 @@ class DeckRepository(
      * Import buttons and categories from JSON string.
      */
     suspend fun importDataFromJson(jsonStr: String): Int {
+        val activeId = secureStorage.getActiveDeviceId()
         val trimmed = jsonStr.trim()
         if (trimmed.startsWith("{")) {
             val root = JSONObject(trimmed)
+            val categoryIdMap = mutableMapOf<Long, Long>()
             if (root.has("categories")) {
                 val catArray = root.getJSONArray("categories")
-                val importedCats = mutableListOf<Category>()
                 for (i in 0 until catArray.length()) {
-                    importedCats.add(Category.fromJson(catArray.getJSONObject(i)))
-                }
-                if (importedCats.isNotEmpty()) {
-                    categoryDao.insertAll(importedCats)
+                    val cat = Category.fromJson(catArray.getJSONObject(i))
+                    val targetDeviceId = cat.deviceId.ifBlank { activeId }
+                    val existing = categoryDao.getCategoryByNameForDevice(cat.name, targetDeviceId)
+                    val newId = if (existing != null) {
+                        existing.id
+                    } else {
+                        val nextOrder = categoryDao.countForDevice(targetDeviceId)
+                        categoryDao.insert(
+                            cat.copy(
+                                id = 0L,
+                                deviceId = targetDeviceId,
+                                sortOrder = nextOrder
+                            )
+                        )
+                    }
+                    if (cat.id != 0L) {
+                        categoryIdMap[cat.id] = newId
+                    }
                 }
             }
             if (root.has("buttons")) {
                 val btnArray = root.getJSONArray("buttons")
                 val importedBtns = mutableListOf<DeckButton>()
                 for (i in 0 until btnArray.length()) {
-                    importedBtns.add(DeckButton.fromJson(btnArray.getJSONObject(i)))
+                    val btn = DeckButton.fromJson(btnArray.getJSONObject(i))
+                    val targetDeviceId = btn.deviceId.ifBlank { activeId }
+                    val remappedCatId = categoryIdMap[btn.categoryId] ?: if (btn.category.isNotBlank()) {
+                        val scopeDevice = if (targetDeviceId == DeckButton.ALL_DEVICES_ID) activeId else targetDeviceId
+                        categoryDao.getCategoryByNameForDevice(btn.category, scopeDevice)?.id ?: 0L
+                    } else {
+                        0L
+                    }
+                    importedBtns.add(
+                        btn.copy(
+                            id = 0L,
+                            deviceId = targetDeviceId,
+                            categoryId = remappedCatId
+                        )
+                    )
                 }
                 if (importedBtns.isNotEmpty()) {
                     buttonDao.insertAll(importedBtns)
@@ -295,15 +391,30 @@ class DeckRepository(
             for (i in 0 until array.length()) {
                 val obj = array.getJSONObject(i)
                 val btn = DeckButton.fromJson(obj)
-                list.add(btn)
+                val targetDeviceId = btn.deviceId.ifBlank { activeId }
+                val catScopeDeviceId = if (targetDeviceId == DeckButton.ALL_DEVICES_ID) activeId else targetDeviceId
+                val resolvedCatId = if (btn.category.isNotBlank()) {
+                    val existing = categoryDao.getCategoryByNameForDevice(btn.category, catScopeDeviceId)
+                    existing?.id ?: categoryDao.insert(
+                        Category(
+                            name = btn.category,
+                            colorHex = btn.colorHex,
+                            sortOrder = categoryDao.countForDevice(catScopeDeviceId),
+                            deviceId = catScopeDeviceId
+                        )
+                    )
+                } else {
+                    0L
+                }
+                list.add(
+                    btn.copy(
+                        id = 0L,
+                        deviceId = targetDeviceId,
+                        categoryId = resolvedCatId
+                    )
+                )
             }
             if (list.isNotEmpty()) {
-                // Ensure categories exist
-                list.forEach { btn ->
-                    if (btn.category.isNotBlank() && categoryDao.getCategoryByName(btn.category) == null) {
-                        categoryDao.insert(Category(name = btn.category, colorHex = btn.colorHex))
-                    }
-                }
                 buttonDao.insertAll(list)
             }
             return list.size

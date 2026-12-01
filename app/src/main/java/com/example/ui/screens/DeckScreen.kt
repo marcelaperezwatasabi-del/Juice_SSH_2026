@@ -136,6 +136,19 @@ fun DeckScreen(
 
     val pagerState = rememberPagerState(initialPage = 0) { tabItems.size }
 
+    // Reset pager to "Todos" whenever the user switches devices or when tab count shrinks
+    LaunchedEffect(activeDevice.id) {
+        if (pagerState.currentPage != 0) {
+            pagerState.scrollToPage(0)
+        }
+    }
+
+    LaunchedEffect(tabItems.size) {
+        if (pagerState.currentPage >= tabItems.size) {
+            pagerState.scrollToPage((tabItems.size - 1).coerceAtLeast(0))
+        }
+    }
+
     // Sync selected category in ViewModel when pager changes
     LaunchedEffect(pagerState.currentPage, tabItems) {
         if (pagerState.currentPage < tabItems.size) {
@@ -329,16 +342,18 @@ fun DeckScreen(
                     .background(MaterialTheme.colorScheme.surface),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                val safeSelectedTabIndex = pagerState.currentPage.coerceIn(0, (tabItems.size - 1).coerceAtLeast(0))
                 ScrollableTabRow(
-                    selectedTabIndex = pagerState.currentPage.coerceIn(0, tabItems.size - 1),
+                    selectedTabIndex = safeSelectedTabIndex,
                     modifier = Modifier.weight(1f),
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentColor = MaterialTheme.colorScheme.primary,
                     edgePadding = 8.dp,
                     indicator = { tabPositions ->
-                        if (pagerState.currentPage < tabPositions.size) {
+                        val indicatorIdx = safeSelectedTabIndex.coerceIn(0, (tabPositions.size - 1).coerceAtLeast(0))
+                        if (tabPositions.isNotEmpty()) {
                             TabRowDefaults.SecondaryIndicator(
-                                modifier = Modifier.tabIndicatorOffset(tabPositions[pagerState.currentPage]),
+                                modifier = Modifier.tabIndicatorOffset(tabPositions[indicatorIdx]),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
@@ -522,7 +537,7 @@ fun DeckScreen(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize()
                 ) { pageIndex ->
-                    val currentTabCategory = tabItems[pageIndex]
+                    val currentTabCategory = tabItems.getOrNull(pageIndex) ?: allCategoryItem
                     val pageButtons = if (currentTabCategory.id == Category.ALL_CATEGORY_ID) {
                         allButtons
                     } else {
@@ -545,13 +560,13 @@ fun DeckScreen(
                                 )
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    text = if (currentTabCategory.id == Category.ALL_CATEGORY_ID) "No hay botones guardados" else "Pestaña '${currentTabCategory.name}' sin botones",
+                                    text = if (currentTabCategory.id == Category.ALL_CATEGORY_ID) "Sin botones en ${activeDevice.name}" else "Pestaña '${currentTabCategory.name}' sin botones",
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Pulsa '+' para crear un botón o añade un comando rápido.",
+                                    text = "Pulsa 'Nuevo botón' o usa '+' arriba para crear una pestaña.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                                 )
@@ -637,7 +652,13 @@ fun DeckScreen(
                     viewModel.saveButton(it)
                     if (it.command == quickCommand) viewModel.setQuickCommand("")
                 },
-                onAddNewCategory = { viewModel.openDialog(DeckDialog.CreateCategory) }
+                onCreateCategory = { newCategory, onCreated ->
+                    viewModel.saveCategory(
+                        category = newCategory.copy(deviceId = newCategory.deviceId.ifBlank { activeDevice.id }),
+                        selectTabOnSave = false,
+                        onSaved = onCreated
+                    )
+                }
             )
         }
         is DeckDialog.EditButton -> {
@@ -648,7 +669,13 @@ fun DeckScreen(
                 activeDeviceId = activeDevice.id,
                 onDismiss = { viewModel.dismissDialog() },
                 onSave = { viewModel.saveButton(it) },
-                onAddNewCategory = { viewModel.openDialog(DeckDialog.CreateCategory) }
+                onCreateCategory = { newCategory, onCreated ->
+                    viewModel.saveCategory(
+                        category = newCategory.copy(deviceId = newCategory.deviceId.ifBlank { activeDevice.id }),
+                        selectTabOnSave = false,
+                        onSaved = onCreated
+                    )
+                }
             )
         }
         is DeckDialog.ConfirmExecution -> {
@@ -662,7 +689,7 @@ fun DeckScreen(
             EditCategoryDialog(
                 initialCategory = null,
                 onDismiss = { viewModel.dismissDialog() },
-                onSave = { viewModel.saveCategory(it) }
+                onSave = { viewModel.saveCategory(it.copy(deviceId = activeDevice.id)) }
             )
         }
         is DeckDialog.EditCategory -> {

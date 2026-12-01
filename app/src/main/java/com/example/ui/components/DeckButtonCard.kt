@@ -98,17 +98,21 @@ fun DeckButtonCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Category Chip badge
+                val hasCategory = button.category.isNotBlank()
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(accentColor.copy(alpha = 0.15f))
+                        .background(
+                            if (hasCategory) accentColor.copy(alpha = 0.15f)
+                            else MaterialTheme.colorScheme.surfaceVariant
+                        )
                         .padding(horizontal = 6.dp, vertical = 2.dp)
                 ) {
                     Text(
-                        text = button.category.ifBlank { "General" },
-                        color = accentColor,
+                        text = if (hasCategory) button.category else "Sin pestaña",
+                        color = if (hasCategory) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
                         fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = if (hasCategory) FontWeight.Bold else FontWeight.Medium
                     )
                 }
 

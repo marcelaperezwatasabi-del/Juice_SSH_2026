@@ -56,8 +56,12 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     val history: StateFlow<List<ExecutionHistory>> = repository.allHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val categories: StateFlow<List<Category>> = repository.allCategories
+    private val allSavedCategories: StateFlow<List<Category>> = repository.allCategories
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val categories: StateFlow<List<Category>> = combine(allSavedCategories, _sshConfig) { list, activeDevice ->
+        list.filter { it.deviceId == activeDevice.id }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val themeMode: StateFlow<AppThemeMode> = repository.themeMode
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), AppThemeMode.DARK)
@@ -317,17 +321,29 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     fun moveButtonToCategory(buttonId: Long, category: Category) {
         viewModelScope.launch {
             repository.moveButtonToCategory(buttonId, category)
-            _toastMessage.value = "Botón movido a '${category.name}'"
+            val label = category.name.ifBlank { "Sin pestaña" }
+            _toastMessage.value = "Botón movido a '$label'"
         }
     }
 
     // --- Category Management ---
 
-    fun saveCategory(category: Category) {
+    fun saveCategory(
+        category: Category,
+        selectTabOnSave: Boolean = true,
+        onSaved: ((Category) -> Unit)? = null
+    ) {
         viewModelScope.launch {
-            val id = repository.saveCategory(category)
-            _toastMessage.value = "Pestaña '${category.name}' guardada"
-            _selectedCategoryId.value = id
+            val targetCat = category.copy(
+                deviceId = category.deviceId.ifBlank { _sshConfig.value.id }
+            )
+            val id = repository.saveCategory(targetCat)
+            val saved = targetCat.copy(id = id)
+            _toastMessage.value = "Pestaña '${saved.name}' guardada"
+            if (selectTabOnSave) {
+                _selectedCategoryId.value = id
+            }
+            onSaved?.invoke(saved)
         }
     }
 
@@ -384,6 +400,7 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         val active = repository.selectDevice(deviceId)
         _devices.value = repository.getDevices()
         _sshConfig.value = active
+        _selectedCategoryId.value = Category.ALL_CATEGORY_ID
         _connectionStatus.value = ConnectionStatus.DISCONNECTED
         _testConnectionResult.value = null
         if (_consoleLines.value.isNotEmpty()) {
@@ -398,9 +415,14 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun saveDevice(config: SshConfig, makeActive: Boolean = true) {
+        val previousActiveId = _sshConfig.value.id
         val updated = repository.saveDevice(config, makeActive)
         _devices.value = updated
-        _sshConfig.value = repository.getSshConfig()
+        val currentActive = repository.getSshConfig()
+        _sshConfig.value = currentActive
+        if (currentActive.id != previousActiveId) {
+            _selectedCategoryId.value = Category.ALL_CATEGORY_ID
+        }
         _connectionStatus.value = ConnectionStatus.DISCONNECTED
         _testConnectionResult.value = null
         val displayName = config.name.trim().ifBlank { config.host }
@@ -466,7 +488,7 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportDataJson(): String {
-        return repository.exportDataToJson(categories.value, allSavedButtons.value)
+        return repository.exportDataToJson(allSavedCategories.value, allSavedButtons.value)
     }
 
     fun importDataJson(jsonStr: String) {

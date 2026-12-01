@@ -73,7 +73,7 @@ fun EditButtonDialog(
     activeDeviceId: String,
     onDismiss: () -> Unit,
     onSave: (DeckButton) -> Unit,
-    onAddNewCategory: () -> Unit
+    onCreateCategory: (Category, (Category) -> Unit) -> Unit
 ) {
     var name by remember { mutableStateOf(initialButton?.name ?: "") }
     var selectedCategoryId by remember {
@@ -83,10 +83,11 @@ fun EditButtonDialog(
     }
     var selectedCategoryName by remember {
         mutableStateOf(
-            initialButton?.category?.takeIf { it.isNotBlank() } ?: categories.firstOrNull()?.name ?: "General"
+            initialButton?.category?.takeIf { it.isNotBlank() } ?: categories.firstOrNull()?.name ?: ""
         )
     }
     var isCategoryDropdownExpanded by remember { mutableStateOf(false) }
+    var showInlineCreateCategory by remember { mutableStateOf(false) }
 
     var selectedDeviceId by remember {
         mutableStateOf(
@@ -144,16 +145,19 @@ fun EditButtonDialog(
                     onExpandedChange = { isCategoryDropdownExpanded = !isCategoryDropdownExpanded },
                     modifier = Modifier.fillMaxWidth()
                 ) {
+                    val categoryDisplayText = selectedCategoryName.ifBlank { "Sin pestaña (Solo en Todos)" }
                     OutlinedTextField(
-                        value = selectedCategoryName,
+                        value = categoryDisplayText,
                         onValueChange = {},
                         readOnly = true,
                         label = { Text("Pestaña / Categoría") },
                         trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isCategoryDropdownExpanded) },
                         leadingIcon = {
-                            val catColor = parseHexColor(
-                                categories.find { it.id == selectedCategoryId }?.colorHex ?: "#10B981"
-                            )
+                            val catColor = if (selectedCategoryId > 0L) {
+                                parseHexColor(categories.find { it.id == selectedCategoryId }?.colorHex ?: "#10B981")
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
                             Box(
                                 modifier = Modifier
                                     .size(14.dp)
@@ -175,6 +179,28 @@ fun EditButtonDialog(
                         expanded = isCategoryDropdownExpanded,
                         onDismissRequest = { isCategoryDropdownExpanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(10.dp)
+                                            .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "Sin pestaña (Solo en Todos)",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                            },
+                            onClick = {
+                                selectedCategoryId = 0L
+                                selectedCategoryName = ""
+                                isCategoryDropdownExpanded = false
+                            }
+                        )
+
                         categories.forEach { cat ->
                             val color = parseHexColor(cat.colorHex)
                             DropdownMenuItem(
@@ -197,6 +223,8 @@ fun EditButtonDialog(
                             )
                         }
 
+                        HorizontalDivider()
+
                         DropdownMenuItem(
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,7 +235,7 @@ fun EditButtonDialog(
                             },
                             onClick = {
                                 isCategoryDropdownExpanded = false
-                                onAddNewCategory()
+                                showInlineCreateCategory = true
                             }
                         )
                     }
@@ -517,4 +545,23 @@ fun EditButtonDialog(
         containerColor = MaterialTheme.colorScheme.surface,
         shape = RoundedCornerShape(16.dp)
     )
+
+    if (showInlineCreateCategory) {
+        EditCategoryDialog(
+            initialCategory = null,
+            onDismiss = { showInlineCreateCategory = false },
+            onSave = { newCat ->
+                val targetDevice = if (selectedDeviceId == DeckButton.ALL_DEVICES_ID || selectedDeviceId.isBlank()) {
+                    activeDeviceId
+                } else {
+                    selectedDeviceId
+                }
+                onCreateCategory(newCat.copy(deviceId = targetDevice)) { saved ->
+                    selectedCategoryId = saved.id
+                    selectedCategoryName = saved.name
+                }
+                showInlineCreateCategory = false
+            }
+        )
+    }
 }
