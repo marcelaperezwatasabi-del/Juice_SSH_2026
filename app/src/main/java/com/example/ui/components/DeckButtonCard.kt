@@ -19,6 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.DriveFileMove
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
@@ -112,6 +113,16 @@ fun DeckButtonCard(
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (button.isSharedAcrossAllDevices()) {
+                        Icon(
+                            imageVector = Icons.Default.Devices,
+                            contentDescription = "Disponible en todos los dispositivos",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier
+                                .size(14.dp)
+                                .padding(end = 3.dp)
+                        )
+                    }
                     if (button.isNohup) {
                         Text(
                             text = "nohup",

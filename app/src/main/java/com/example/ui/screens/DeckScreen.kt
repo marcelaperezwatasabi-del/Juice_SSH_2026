@@ -579,8 +579,12 @@ fun DeckScreen(
     when (val dialog = activeDialog) {
         is DeckDialog.CreateButton -> {
             EditButtonDialog(
-                initialButton = if (quickCommand.isNotBlank()) DeckButton(name = "", command = quickCommand) else null,
+                initialButton = if (quickCommand.isNotBlank()) {
+                    DeckButton(name = "", command = quickCommand, deviceId = activeDevice.id)
+                } else null,
                 categories = categories,
+                devices = devices,
+                activeDeviceId = activeDevice.id,
                 onDismiss = { viewModel.dismissDialog() },
                 onSave = {
                     viewModel.saveButton(it)
@@ -593,6 +597,8 @@ fun DeckScreen(
             EditButtonDialog(
                 initialButton = dialog.button,
                 categories = categories,
+                devices = devices,
+                activeDeviceId = activeDevice.id,
                 onDismiss = { viewModel.dismissDialog() },
                 onSave = { viewModel.saveButton(it) },
                 onAddNewCategory = { viewModel.openDialog(DeckDialog.CreateCategory) }

@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -29,8 +31,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -54,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.Category
 import com.example.data.model.DeckButton
+import com.example.data.model.SshConfig
 import com.example.ui.theme.PaletteColors
 import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
@@ -64,6 +69,8 @@ import com.example.ui.theme.parseHexColor
 fun EditButtonDialog(
     initialButton: DeckButton?,
     categories: List<Category>,
+    devices: List<SshConfig>,
+    activeDeviceId: String,
     onDismiss: () -> Unit,
     onSave: (DeckButton) -> Unit,
     onAddNewCategory: () -> Unit
@@ -71,15 +78,22 @@ fun EditButtonDialog(
     var name by remember { mutableStateOf(initialButton?.name ?: "") }
     var selectedCategoryId by remember {
         mutableStateOf(
-            initialButton?.categoryId ?: categories.firstOrNull()?.id ?: 0L
+            initialButton?.categoryId?.takeIf { it > 0L } ?: categories.firstOrNull()?.id ?: 0L
         )
     }
     var selectedCategoryName by remember {
         mutableStateOf(
-            initialButton?.category ?: categories.firstOrNull()?.name ?: "General"
+            initialButton?.category?.takeIf { it.isNotBlank() } ?: categories.firstOrNull()?.name ?: "General"
         )
     }
     var isCategoryDropdownExpanded by remember { mutableStateOf(false) }
+
+    var selectedDeviceId by remember {
+        mutableStateOf(
+            initialButton?.deviceId?.takeIf { it.isNotBlank() } ?: activeDeviceId
+        )
+    }
+    var isDeviceDropdownExpanded by remember { mutableStateOf(false) }
 
     var command by remember { mutableStateOf(initialButton?.command ?: "") }
     var selectedColorHex by remember { mutableStateOf(initialButton?.colorHex ?: "#10B981") }
@@ -88,7 +102,7 @@ fun EditButtonDialog(
     var runOnAppOpen by remember { mutableStateOf(initialButton?.runOnAppOpen ?: false) }
     var timeoutStr by remember { mutableStateOf(if ((initialButton?.timeoutSeconds ?: 0) > 0) initialButton!!.timeoutSeconds.toString() else "0") }
 
-    val isEdit = initialButton != null
+    val isEdit = initialButton != null && initialButton.id != 0L
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -152,7 +166,7 @@ fun EditButtonDialog(
                             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                         ),
                         modifier = Modifier
-                            .menuAnchor()
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
                             .fillMaxWidth()
                             .testTag("category_dropdown")
                     )
@@ -194,6 +208,122 @@ fun EditButtonDialog(
                             onClick = {
                                 isCategoryDropdownExpanded = false
                                 onAddNewCategory()
+                            }
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                // Device Scope Dropdown (Which SSH device owns this button, or All devices)
+                val selectedDeviceObj = devices.find { it.id == selectedDeviceId }
+                val deviceDisplayLabel = if (selectedDeviceId == DeckButton.ALL_DEVICES_ID) {
+                    "Todos los dispositivos"
+                } else {
+                    selectedDeviceObj?.let { "${it.name} (${it.host})" } ?: "Dispositivo actual"
+                }
+
+                ExposedDropdownMenuBox(
+                    expanded = isDeviceDropdownExpanded,
+                    onExpandedChange = { isDeviceDropdownExpanded = !isDeviceDropdownExpanded },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    OutlinedTextField(
+                        value = deviceDisplayLabel,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Disponible en dispositivo") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isDeviceDropdownExpanded) },
+                        leadingIcon = {
+                            if (selectedDeviceId == DeckButton.ALL_DEVICES_ID) {
+                                Icon(
+                                    imageVector = Icons.Default.Devices,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                val devColor = parseHexColor(selectedDeviceObj?.colorHex ?: "#10B981")
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .background(devColor, CircleShape)
+                                )
+                            }
+                        },
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = MaterialTheme.colorScheme.primary,
+                            focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                        ),
+                        modifier = Modifier
+                            .menuAnchor(MenuAnchorType.PrimaryNotEditable, enabled = true)
+                            .fillMaxWidth()
+                            .testTag("button_device_dropdown")
+                    )
+
+                    ExposedDropdownMenu(
+                        expanded = isDeviceDropdownExpanded,
+                        onDismissRequest = { isDeviceDropdownExpanded = false }
+                    ) {
+                        devices.forEach { dev ->
+                            val devColor = parseHexColor(dev.colorHex)
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(10.dp)
+                                                .background(devColor, CircleShape)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Column {
+                                            Text(dev.name, fontWeight = FontWeight.Medium)
+                                            Text(
+                                                "${dev.username}@${dev.host}:${dev.port}",
+                                                fontSize = 11.sp,
+                                                fontFamily = FontFamily.Monospace,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    selectedDeviceId = dev.id
+                                    isDeviceDropdownExpanded = false
+                                }
+                            )
+                        }
+
+                        HorizontalDivider()
+
+                        DropdownMenuItem(
+                            text = {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Icon(
+                                        imageVector = Icons.Default.Devices,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            "Todos los dispositivos",
+                                            color = MaterialTheme.colorScheme.primary,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            "Visible en cualquier servidor",
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            },
+                            onClick = {
+                                selectedDeviceId = DeckButton.ALL_DEVICES_ID
+                                isDeviceDropdownExpanded = false
                             }
                         )
                     }
@@ -360,6 +490,7 @@ fun EditButtonDialog(
                             name = name.trim(),
                             category = selectedCategoryName,
                             categoryId = selectedCategoryId,
+                            deviceId = selectedDeviceId,
                             command = command.trim(),
                             colorHex = selectedColorHex,
                             isNohup = isNohup,

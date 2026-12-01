@@ -41,8 +41,12 @@ class DeckRepository(
     suspend fun getAppOpenButton(): DeckButton? = buttonDao.getAppOpenButton()
 
     suspend fun saveButton(button: DeckButton): Long {
-        // Ensure categoryId is valid
-        var targetButton = button
+        // Ensure categoryId and deviceId are valid
+        var targetButton = if (button.deviceId.isBlank()) {
+            button.copy(deviceId = secureStorage.getActiveDeviceId())
+        } else {
+            button
+        }
         if (targetButton.categoryId == 0L && targetButton.category.isNotBlank()) {
             val existing = categoryDao.getCategoryByName(targetButton.category)
             if (existing != null) {
@@ -134,7 +138,8 @@ class DeckRepository(
     suspend fun restoreDefaultButtons() {
         val defaultCategories = AppDatabase.getPreloadedCategories()
         categoryDao.insertAll(defaultCategories)
-        val defaults = AppDatabase.getPreloadedButtons()
+        val activeId = secureStorage.getActiveDeviceId()
+        val defaults = AppDatabase.getPreloadedButtons().map { it.copy(deviceId = activeId) }
         buttonDao.insertAll(defaults)
     }
 
@@ -194,7 +199,12 @@ class DeckRepository(
         return updated
     }
 
-    fun deleteDevice(deviceId: String): List<SshConfig> {
+    suspend fun deleteDevice(deviceId: String): List<SshConfig> {
+        val existingDevices = secureStorage.getDevices()
+        if (existingDevices.size <= 1) {
+            return existingDevices
+        }
+        buttonDao.deleteByDeviceId(deviceId)
         val updated = secureStorage.deleteDevice(deviceId)
         sshClientManager.resetSession()
         return updated

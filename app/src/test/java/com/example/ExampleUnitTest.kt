@@ -120,4 +120,23 @@ class ExampleUnitTest {
     assertEquals("Tablet Termux", dev2.name)
     assertEquals("u0_a205", dev2.username)
   }
+
+  @Test
+  fun testDeviceScopedButtonsFiltering() {
+    val dev1Id = "device_1"
+    val dev2Id = "device_2"
+    val buttons = listOf(
+      DeckButton(id = 1, name = "Solo Dev 1", command = "ls", deviceId = dev1Id),
+      DeckButton(id = 2, name = "Solo Dev 2", command = "pwd", deviceId = dev2Id),
+      DeckButton(id = 3, name = "En Todos", command = "uptime", deviceId = DeckButton.ALL_DEVICES_ID)
+    )
+
+    val dev1Visible = buttons.filter { it.deviceId == dev1Id || it.deviceId == DeckButton.ALL_DEVICES_ID }
+    val dev2Visible = buttons.filter { it.deviceId == dev2Id || it.deviceId == DeckButton.ALL_DEVICES_ID }
+
+    assertEquals(listOf("Solo Dev 1", "En Todos"), dev1Visible.map { it.name })
+    assertEquals(listOf("Solo Dev 2", "En Todos"), dev2Visible.map { it.name })
+    assertTrue(buttons[2].isSharedAcrossAllDevices())
+    assertTrue(!buttons[0].isSharedAcrossAllDevices())
+  }
 }

@@ -40,8 +40,18 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         repository = DeckRepository(database, secureStorage, sshClientManager, themePreferences)
     }
 
-    val buttons: StateFlow<List<DeckButton>> = repository.allButtons
+    private val _devices = MutableStateFlow(repository.getDevices())
+    val devices: StateFlow<List<SshConfig>> = _devices.asStateFlow()
+
+    private val _sshConfig = MutableStateFlow(repository.getSshConfig())
+    val sshConfig: StateFlow<SshConfig> = _sshConfig.asStateFlow()
+
+    private val allSavedButtons: StateFlow<List<DeckButton>> = repository.allButtons
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val buttons: StateFlow<List<DeckButton>> = combine(allSavedButtons, _sshConfig) { list, activeDevice ->
+        list.filter { it.deviceId == activeDevice.id || it.deviceId == DeckButton.ALL_DEVICES_ID }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val history: StateFlow<List<ExecutionHistory>> = repository.allHistory
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -79,12 +89,6 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _quickCommand = MutableStateFlow("")
     val quickCommand: StateFlow<String> = _quickCommand.asStateFlow()
-
-    private val _devices = MutableStateFlow(repository.getDevices())
-    val devices: StateFlow<List<SshConfig>> = _devices.asStateFlow()
-
-    private val _sshConfig = MutableStateFlow(repository.getSshConfig())
-    val sshConfig: StateFlow<SshConfig> = _sshConfig.asStateFlow()
 
     private val _activeDialog = MutableStateFlow<DeckDialog?>(null)
     val activeDialog: StateFlow<DeckDialog?> = _activeDialog.asStateFlow()
@@ -408,12 +412,14 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
             _toastMessage.value = "Debe haber al menos un dispositivo guardado."
             return
         }
-        val updated = repository.deleteDevice(deviceId)
-        _devices.value = updated
-        _sshConfig.value = repository.getSshConfig()
-        _connectionStatus.value = ConnectionStatus.DISCONNECTED
-        _testConnectionResult.value = null
-        _toastMessage.value = "Dispositivo eliminado"
+        viewModelScope.launch {
+            val updated = repository.deleteDevice(deviceId)
+            _devices.value = updated
+            _sshConfig.value = repository.getSshConfig()
+            _connectionStatus.value = ConnectionStatus.DISCONNECTED
+            _testConnectionResult.value = null
+            _toastMessage.value = "Dispositivo eliminado"
+        }
     }
 
     fun saveSshConfig(config: SshConfig) {
@@ -460,7 +466,7 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportDataJson(): String {
-        return repository.exportDataToJson(categories.value, buttons.value)
+        return repository.exportDataToJson(categories.value, allSavedButtons.value)
     }
 
     fun importDataJson(jsonStr: String) {

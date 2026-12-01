@@ -993,7 +993,7 @@ fun SettingsScreen(
             title = { Text("¿Eliminar '${currentConfig.name}'?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Se eliminarán las credenciales guardadas de ${currentConfig.username}@${currentConfig.host}:${currentConfig.port}.",
+                    "Se eliminarán las credenciales guardadas de ${currentConfig.username}@${currentConfig.host}:${currentConfig.port} y sus botones exclusivos (los botones marcados para todos los dispositivos se mantendrán).",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )

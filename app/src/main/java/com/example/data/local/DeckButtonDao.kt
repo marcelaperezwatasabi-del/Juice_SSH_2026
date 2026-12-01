@@ -17,6 +17,9 @@ interface DeckButtonDao {
     @Query("SELECT * FROM deck_buttons ORDER BY sortOrder ASC, id ASC")
     suspend fun getAllButtonsList(): List<DeckButton>
 
+    @Query("SELECT * FROM deck_buttons WHERE deviceId = :deviceId OR deviceId = 'ALL' ORDER BY sortOrder ASC, id ASC")
+    fun getButtonsForDevice(deviceId: String): Flow<List<DeckButton>>
+
     @Query("SELECT * FROM deck_buttons WHERE categoryId = :categoryId ORDER BY sortOrder ASC, id ASC")
     fun getButtonsByCategoryId(categoryId: Long): Flow<List<DeckButton>>
 
@@ -49,6 +52,9 @@ interface DeckButtonDao {
 
     @Query("DELETE FROM deck_buttons WHERE categoryId = :categoryId")
     suspend fun deleteByCategoryId(categoryId: Long)
+
+    @Query("DELETE FROM deck_buttons WHERE deviceId = :deviceId")
+    suspend fun deleteByDeviceId(deviceId: String)
 
     @Query("UPDATE deck_buttons SET categoryId = :newCategoryId, category = :newCategoryName WHERE categoryId = :oldCategoryId")
     suspend fun moveButtonsToCategory(oldCategoryId: Long, newCategoryId: Long, newCategoryName: String)

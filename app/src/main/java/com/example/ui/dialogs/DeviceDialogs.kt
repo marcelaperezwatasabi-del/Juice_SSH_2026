@@ -294,7 +294,7 @@ fun DeviceSwitcherDialog(
             title = { Text("¿Eliminar '${toDelete.name}'?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(
-                    "Se borrarán las credenciales guardadas de ${toDelete.username}@${toDelete.host}:${toDelete.port}.",
+                    "Se borrarán las credenciales guardadas de ${toDelete.username}@${toDelete.host}:${toDelete.port} y sus botones exclusivos (los botones marcados para todos los dispositivos se mantendrán).",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 13.sp
                 )

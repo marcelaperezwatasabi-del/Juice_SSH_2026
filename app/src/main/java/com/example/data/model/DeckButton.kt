@@ -17,8 +17,11 @@ data class DeckButton(
     val runOnAppOpen: Boolean = false,
     val timeoutSeconds: Int = 0,
     val sortOrder: Int = 0,
-    val categoryId: Long = 0L
+    val categoryId: Long = 0L,
+    val deviceId: String = SshConfig.DEFAULT_DEVICE_ID
 ) {
+    fun isSharedAcrossAllDevices(): Boolean = deviceId == ALL_DEVICES_ID
+
     fun toJson(): JSONObject {
         val json = JSONObject()
         json.put("id", id)
@@ -32,11 +35,16 @@ data class DeckButton(
         json.put("runOnAppOpen", runOnAppOpen)
         json.put("timeoutSeconds", timeoutSeconds)
         json.put("sortOrder", sortOrder)
+        json.put("deviceId", deviceId)
         return json
     }
 
     companion object {
+        const val ALL_DEVICES_ID = "ALL"
+
         fun fromJson(json: JSONObject): DeckButton {
+            val parsedDeviceId = json.optString("deviceId", SshConfig.DEFAULT_DEVICE_ID)
+                .ifBlank { SshConfig.DEFAULT_DEVICE_ID }
             return DeckButton(
                 id = json.optLong("id", 0L),
                 name = json.optString("name", "Comando"),
@@ -48,7 +56,8 @@ data class DeckButton(
                 confirmBeforeRun = json.optBoolean("confirmBeforeRun", false),
                 runOnAppOpen = json.optBoolean("runOnAppOpen", false),
                 timeoutSeconds = json.optInt("timeoutSeconds", 0),
-                sortOrder = json.optInt("sortOrder", 0)
+                sortOrder = json.optInt("sortOrder", 0),
+                deviceId = parsedDeviceId
             )
         }
     }
