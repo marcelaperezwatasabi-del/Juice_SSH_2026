@@ -80,6 +80,9 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     private val _quickCommand = MutableStateFlow("")
     val quickCommand: StateFlow<String> = _quickCommand.asStateFlow()
 
+    private val _devices = MutableStateFlow(repository.getDevices())
+    val devices: StateFlow<List<SshConfig>> = _devices.asStateFlow()
+
     private val _sshConfig = MutableStateFlow(repository.getSshConfig())
     val sshConfig: StateFlow<SshConfig> = _sshConfig.asStateFlow()
 
@@ -99,6 +102,11 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
     private var hasTriggeredAppOpen = false
 
     init {
+        // Ensure default categories and buttons exist even after migration
+        viewModelScope.launch {
+            repository.ensureInitialData()
+        }
+
         // Run button marked with runOnAppOpen if configured
         viewModelScope.launch {
             buttons.collect { list ->
@@ -233,6 +241,8 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
                 )
             )
 
+            _sshConfig.value = repository.getSshConfig()
+            _devices.value = repository.getDevices()
             _isExecuting.value = false
             _activeExecutingButtonId.value = null
             _activeExecutingName.value = null
@@ -360,12 +370,58 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // --- SSH and Settings ---
+    // --- SSH Devices and Settings ---
+
+    fun selectDevice(deviceId: String) {
+        if (_isExecuting.value) {
+            _toastMessage.value = "Detén el comando en curso antes de cambiar de dispositivo."
+            return
+        }
+        val active = repository.selectDevice(deviceId)
+        _devices.value = repository.getDevices()
+        _sshConfig.value = active
+        _connectionStatus.value = ConnectionStatus.DISCONNECTED
+        _testConnectionResult.value = null
+        if (_consoleLines.value.isNotEmpty()) {
+            appendConsoleLine(
+                ConsoleLine(
+                    text = "⇄ Dispositivo activo: ${active.name} (${active.username}@${active.host}:${active.port})",
+                    isSystem = true
+                )
+            )
+        }
+        _toastMessage.value = "Dispositivo cambiado a '${active.name}'"
+    }
+
+    fun saveDevice(config: SshConfig, makeActive: Boolean = true) {
+        val updated = repository.saveDevice(config, makeActive)
+        _devices.value = updated
+        _sshConfig.value = repository.getSshConfig()
+        _connectionStatus.value = ConnectionStatus.DISCONNECTED
+        _testConnectionResult.value = null
+        val displayName = config.name.trim().ifBlank { config.host }
+        _toastMessage.value = "Dispositivo '$displayName' guardado"
+    }
+
+    fun deleteDevice(deviceId: String) {
+        if (_devices.value.size <= 1) {
+            _toastMessage.value = "Debe haber al menos un dispositivo guardado."
+            return
+        }
+        val updated = repository.deleteDevice(deviceId)
+        _devices.value = updated
+        _sshConfig.value = repository.getSshConfig()
+        _connectionStatus.value = ConnectionStatus.DISCONNECTED
+        _testConnectionResult.value = null
+        _toastMessage.value = "Dispositivo eliminado"
+    }
 
     fun saveSshConfig(config: SshConfig) {
         repository.saveSshConfig(config)
-        _sshConfig.value = config
+        _devices.value = repository.getDevices()
+        _sshConfig.value = repository.getSshConfig()
         _connectionStatus.value = ConnectionStatus.DISCONNECTED
+        _testConnectionResult.value = null
         _toastMessage.value = "Ajustes guardados"
     }
 
@@ -374,6 +430,8 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         _testConnectionResult.value = null
         viewModelScope.launch {
             val result = repository.testConnection()
+            _sshConfig.value = repository.getSshConfig()
+            _devices.value = repository.getDevices()
             _isTestingConnection.value = false
             result.onSuccess {
                 _testConnectionResult.value = it
@@ -387,8 +445,9 @@ class DeckViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun clearFingerprint() {
-        repository.clearHostFingerprint()
+    fun clearFingerprint(deviceId: String? = null) {
+        repository.clearHostFingerprint(deviceId)
+        _devices.value = repository.getDevices()
         _sshConfig.value = repository.getSshConfig()
         _toastMessage.value = "Huella de host olvidada"
     }

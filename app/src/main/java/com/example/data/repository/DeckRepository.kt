@@ -138,6 +138,38 @@ class DeckRepository(
         buttonDao.insertAll(defaults)
     }
 
+    suspend fun ensureInitialData() {
+        val catCount = categoryDao.count()
+        if (catCount == 0) {
+            categoryDao.insertAll(AppDatabase.getPreloadedCategories())
+        }
+        val btnCount = buttonDao.count()
+        if (btnCount == 0) {
+            buttonDao.insertAll(AppDatabase.getPreloadedButtons())
+        } else {
+            // Fix any buttons where categoryId is 0 or category link is missing
+            val existingCats = categoryDao.getAllCategoriesList()
+            val catMap = existingCats.associateBy { it.name }
+            val allBtns = buttonDao.getAllButtonsList()
+            allBtns.forEach { btn ->
+                if (btn.categoryId == 0L || !existingCats.any { it.id == btn.categoryId }) {
+                    val matchingCat = catMap[btn.category]
+                    if (matchingCat != null) {
+                        buttonDao.updateButtonCategory(btn.id, matchingCat.id, matchingCat.name)
+                    } else if (btn.category.isNotBlank()) {
+                        val newId = categoryDao.insert(
+                            Category(name = btn.category, colorHex = btn.colorHex, sortOrder = existingCats.size)
+                        )
+                        buttonDao.updateButtonCategory(btn.id, newId, btn.category)
+                    } else {
+                        val defaultCat = existingCats.firstOrNull() ?: AppDatabase.getPreloadedCategories().first()
+                        buttonDao.updateButtonCategory(btn.id, defaultCat.id, defaultCat.name)
+                    }
+                }
+            }
+        }
+    }
+
     suspend fun recordHistory(history: ExecutionHistory): Long {
         return historyDao.insert(history)
     }
@@ -146,15 +178,35 @@ class DeckRepository(
         historyDao.clearAll()
     }
 
+    fun getDevices(): List<SshConfig> = secureStorage.getDevices()
+
     fun getSshConfig(): SshConfig = secureStorage.getSshConfig()
+
+    fun selectDevice(deviceId: String): SshConfig {
+        val active = secureStorage.setActiveDevice(deviceId)
+        sshClientManager.resetSession()
+        return active
+    }
+
+    fun saveDevice(config: SshConfig, makeActive: Boolean = true): List<SshConfig> {
+        val updated = secureStorage.saveDevice(config, makeActive)
+        sshClientManager.resetSession()
+        return updated
+    }
+
+    fun deleteDevice(deviceId: String): List<SshConfig> {
+        val updated = secureStorage.deleteDevice(deviceId)
+        sshClientManager.resetSession()
+        return updated
+    }
 
     fun saveSshConfig(config: SshConfig) {
         secureStorage.saveSshConfig(config)
         sshClientManager.resetSession()
     }
 
-    fun clearHostFingerprint() {
-        secureStorage.clearFingerprint()
+    fun clearHostFingerprint(deviceId: String? = null) {
+        secureStorage.clearFingerprint(deviceId)
         sshClientManager.resetSession()
     }
 

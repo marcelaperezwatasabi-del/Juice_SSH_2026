@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+/**
+ * TermuxDeck settings screen with theme selector (Dark, Light, Amber), SSH credentials and TOFU validation.
+ */
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -7,6 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -25,9 +30,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.FileOpen
@@ -40,6 +48,7 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Upload
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -58,9 +67,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,18 +88,22 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.model.SshAuthType
+import com.example.data.model.SshConfig
 import com.example.data.preferences.AppThemeMode
 import com.example.ui.dialogs.DeckDialog
 import com.example.ui.dialogs.ExportJsonDialog
 import com.example.ui.dialogs.ImportJsonDialog
+import com.example.ui.theme.PaletteColors
 import com.example.ui.theme.TerminalAmber
 import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
 import com.example.ui.theme.TerminalRed
+import com.example.ui.theme.parseHexColor
 import com.example.ui.viewmodel.DeckViewModel
 import kotlinx.coroutines.launch
 import java.io.InputStreamReader
@@ -101,6 +116,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val devices by viewModel.devices.collectAsStateWithLifecycle()
     val currentConfig by viewModel.sshConfig.collectAsStateWithLifecycle()
     val isTesting by viewModel.isTestingConnection.collectAsStateWithLifecycle()
     val testResult by viewModel.testConnectionResult.collectAsStateWithLifecycle()
@@ -110,14 +126,33 @@ fun SettingsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    var host by remember(currentConfig) { mutableStateOf(currentConfig.host) }
-    var portStr by remember(currentConfig) { mutableStateOf(currentConfig.port.toString()) }
-    var username by remember(currentConfig) { mutableStateOf(currentConfig.username) }
-    var authType by remember(currentConfig) { mutableStateOf(currentConfig.authType) }
-    var password by remember(currentConfig) { mutableStateOf(currentConfig.password) }
-    var privateKey by remember(currentConfig) { mutableStateOf(currentConfig.privateKey) }
-    var passphrase by remember(currentConfig) { mutableStateOf(currentConfig.passphrase) }
+    var isCreatingNewDevice by remember { mutableStateOf(false) }
+    var showDeleteDeviceConfirm by remember { mutableStateOf(false) }
+
+    var deviceName by remember { mutableStateOf(currentConfig.name) }
+    var deviceColorHex by remember { mutableStateOf(currentConfig.colorHex) }
+    var host by remember { mutableStateOf(currentConfig.host) }
+    var portStr by remember { mutableStateOf(currentConfig.port.toString()) }
+    var username by remember { mutableStateOf(currentConfig.username) }
+    var authType by remember { mutableStateOf(currentConfig.authType) }
+    var password by remember { mutableStateOf(currentConfig.password) }
+    var privateKey by remember { mutableStateOf(currentConfig.privateKey) }
+    var passphrase by remember { mutableStateOf(currentConfig.passphrase) }
     var showPassword by remember { mutableStateOf(false) }
+
+    LaunchedEffect(currentConfig.id, isCreatingNewDevice) {
+        if (!isCreatingNewDevice) {
+            deviceName = currentConfig.name
+            deviceColorHex = currentConfig.colorHex
+            host = currentConfig.host
+            portStr = currentConfig.port.toString()
+            username = currentConfig.username
+            authType = currentConfig.authType
+            password = currentConfig.password
+            privateKey = currentConfig.privateKey
+            passphrase = currentConfig.passphrase
+        }
+    }
 
     // File picker launcher for private key
     val pickKeyLauncher = rememberLauncherForActivityResult(
@@ -262,15 +297,231 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(18.dp))
 
+            // Multi-device selector carousel
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Dispositivos SSH (${devices.size})",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (isCreatingNewDevice) {
+                    TextButton(
+                        onClick = { isCreatingNewDevice = false }
+                    ) {
+                        Text("Cancelar nuevo", fontSize = 12.sp, color = TerminalRed)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                devices.forEach { device ->
+                    val isSelected = !isCreatingNewDevice && device.id == currentConfig.id
+                    val dColor = parseHexColor(device.colorHex)
+                    Card(
+                        modifier = Modifier
+                            .widthIn(min = 132.dp, max = 190.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) dColor else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable {
+                                isCreatingNewDevice = false
+                                viewModel.selectDevice(device.id)
+                            }
+                            .testTag("settings_device_card_${device.id}"),
+                        colors = CardDefaults.cardColors(
+                            containerColor = if (isSelected) {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            } else {
+                                MaterialTheme.colorScheme.surface
+                            }
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(9.dp)
+                                        .background(dColor, CircleShape)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = device.name,
+                                    fontSize = 13.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = "${device.username}@${device.host}",
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                // "+ Nuevo" card
+                Card(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            width = if (isCreatingNewDevice) 2.dp else 1.dp,
+                            color = if (isCreatingNewDevice) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                            shape = RoundedCornerShape(12.dp)
+                        )
+                        .clickable {
+                            isCreatingNewDevice = true
+                            deviceName = ""
+                            deviceColorHex = PaletteColors[devices.size % PaletteColors.size]
+                            host = ""
+                            portStr = "8022"
+                            username = ""
+                            authType = SshAuthType.PASSWORD
+                            password = ""
+                            privateKey = ""
+                            passphrase = ""
+                        }
+                        .testTag("settings_add_device_card"),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                    )
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Añadir dispositivo",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = "Nuevo",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
             // Server connection fields
-            Text(
-                text = "Servidor Termux",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (isCreatingNewDevice) "Nuevo Dispositivo SSH" else "Credenciales: ${currentConfig.name}",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (!isCreatingNewDevice && devices.size > 1) {
+                    IconButton(
+                        onClick = { showDeleteDeviceConfirm = true },
+                        modifier = Modifier.testTag("settings_delete_device_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Eliminar este dispositivo",
+                            tint = TerminalRed
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            // Device Name
+            OutlinedTextField(
+                value = deviceName,
+                onValueChange = { deviceName = it },
+                label = { Text("Nombre del dispositivo (ej: Termux, VPS, Tablet)") },
+                singleLine = true,
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Default.Dns,
+                        contentDescription = null,
+                        tint = parseHexColor(deviceColorHex),
+                        modifier = Modifier.size(20.dp)
+                    )
+                },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = MaterialTheme.colorScheme.primary,
+                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("ssh_device_name_input")
             )
 
             Spacer(modifier = Modifier.height(8.dp))
+
+            // Device Color Palette
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                PaletteColors.forEach { hex ->
+                    val col = parseHexColor(hex)
+                    val isSelected = hex.equals(deviceColorHex, ignoreCase = true)
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(col)
+                            .border(
+                                width = if (isSelected) 2.dp else 1.dp,
+                                color = if (isSelected) Color.White else Color.Transparent,
+                                shape = CircleShape
+                            )
+                            .clickable { deviceColorHex = hex },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = "Color seleccionado",
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
 
             // Host & Port Row
             Row(modifier = Modifier.fillMaxWidth()) {
@@ -466,10 +717,17 @@ fun SettingsScreen(
             // Action: Save Settings with validation and returning back to deck panel
             Button(
                 onClick = {
+                    val nameClean = deviceName.trim()
                     val hostClean = host.trim()
                     val userClean = username.trim()
                     val portNum = portStr.toIntOrNull()
 
+                    if (nameClean.isBlank()) {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("El nombre del dispositivo es obligatorio.")
+                        }
+                        return@Button
+                    }
                     if (hostClean.isBlank()) {
                         coroutineScope.launch {
                             snackbarHostState.showSnackbar("El host / IP de Tailscale es obligatorio.")
@@ -489,7 +747,14 @@ fun SettingsScreen(
                         return@Button
                     }
 
-                    val newConfig = currentConfig.copy(
+                    val baseConfig = if (isCreatingNewDevice) {
+                        SshConfig(id = SshConfig.newId())
+                    } else {
+                        currentConfig
+                    }
+                    val newConfig = baseConfig.copy(
+                        name = nameClean,
+                        colorHex = deviceColorHex,
                         host = hostClean,
                         port = portNum,
                         username = userClean,
@@ -499,6 +764,7 @@ fun SettingsScreen(
                         passphrase = passphrase
                     )
                     viewModel.saveSshConfig(newConfig)
+                    isCreatingNewDevice = false
                     // Return to deck panel
                     onNavigateBack()
                 },
@@ -509,7 +775,11 @@ fun SettingsScreen(
             ) {
                 Icon(Icons.Default.Save, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Guardar ajustes", color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.Bold)
+                Text(
+                    text = if (isCreatingNewDevice) "Guardar nuevo dispositivo" else "Guardar ajustes",
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    fontWeight = FontWeight.Bold
+                )
             }
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -517,18 +787,34 @@ fun SettingsScreen(
             // Action: Test Connection
             Button(
                 onClick = {
-                    val port = portStr.toIntOrNull() ?: 8022
+                    val hostClean = host.trim()
+                    val userClean = username.trim()
+                    val portNum = portStr.toIntOrNull() ?: 8022
+                    if (hostClean.isBlank() || userClean.isBlank()) {
+                        coroutineScope.launch {
+                            snackbarHostState.showSnackbar("Completa host y usuario antes de probar la conexión.")
+                        }
+                        return@Button
+                    }
+                    val baseConfig = if (isCreatingNewDevice) {
+                        SshConfig(id = SshConfig.newId())
+                    } else {
+                        currentConfig
+                    }
                     viewModel.saveSshConfig(
-                        currentConfig.copy(
-                            host = host.trim(),
-                            port = port,
-                            username = username.trim(),
+                        baseConfig.copy(
+                            name = deviceName.trim().ifBlank { hostClean },
+                            colorHex = deviceColorHex,
+                            host = hostClean,
+                            port = portNum,
+                            username = userClean,
                             authType = authType,
                             password = password,
                             privateKey = privateKey.trim(),
                             passphrase = passphrase
                         )
                     )
+                    isCreatingNewDevice = false
                     viewModel.testConnection()
                 },
                 enabled = !isTesting,
@@ -584,45 +870,47 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            if (!isCreatingNewDevice) {
+                Spacer(modifier = Modifier.height(20.dp))
 
-            // TOFU Fingerprint Section
-            Text(
-                text = "Validación de Huella del Servidor (TOFU)",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface
-            )
+                // TOFU Fingerprint Section
+                Text(
+                    text = "Validación de Huella (${currentConfig.name} - TOFU)",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
 
-            Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = "Huella registrada:",
-                        fontSize = 12.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = currentConfig.knownHostFingerprint.ifBlank { "Sin registrar (se guardará en la 1ª conexión exitosa)" },
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        color = if (currentConfig.knownHostFingerprint.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 4.dp)
-                    )
-                    if (currentConfig.knownHostFingerprint.isNotBlank()) {
-                        OutlinedButton(
-                            onClick = { viewModel.clearFingerprint() },
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TerminalAmber),
-                            modifier = Modifier.padding(top = 4.dp)
-                        ) {
-                            Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Olvidar huella guardada")
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text(
+                            text = "Huella registrada:",
+                            fontSize = 12.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = currentConfig.knownHostFingerprint.ifBlank { "Sin registrar (se guardará en la 1ª conexión exitosa)" },
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = if (currentConfig.knownHostFingerprint.isNotBlank()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                        if (currentConfig.knownHostFingerprint.isNotBlank()) {
+                            OutlinedButton(
+                                onClick = { viewModel.clearFingerprint(currentConfig.id) },
+                                colors = ButtonDefaults.outlinedButtonColors(contentColor = TerminalAmber),
+                                modifier = Modifier.padding(top = 4.dp)
+                            ) {
+                                Icon(Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Olvidar huella guardada")
+                            }
                         }
                     }
                 }
@@ -697,5 +985,37 @@ fun SettingsScreen(
             )
         }
         else -> {}
+    }
+
+    if (showDeleteDeviceConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDeviceConfirm = false },
+            title = { Text("¿Eliminar '${currentConfig.name}'?", fontWeight = FontWeight.Bold) },
+            text = {
+                Text(
+                    "Se eliminarán las credenciales guardadas de ${currentConfig.username}@${currentConfig.host}:${currentConfig.port}.",
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteDevice(currentConfig.id)
+                        showDeleteDeviceConfirm = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = TerminalRed)
+                ) {
+                    Text("Eliminar", color = Color.White, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDeviceConfirm = false }) {
+                    Text("Cancelar", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.surface,
+            shape = RoundedCornerShape(16.dp)
+        )
     }
 }

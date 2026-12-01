@@ -110,10 +110,8 @@ class SshClientManager(
             val storedFingerprint = config.knownHostFingerprint
 
             if (storedFingerprint.isBlank()) {
-                // First time connecting: store fingerprint
-                secureStorage.saveFingerprint(fingerprint)
-                val updatedConfig = config.copy(knownHostFingerprint = fingerprint)
-                secureStorage.saveSshConfig(updatedConfig)
+                // First time connecting: store fingerprint for this device
+                secureStorage.saveFingerprintForDevice(config.id, fingerprint)
             } else if (storedFingerprint != fingerprint) {
                 // Fingerprint mismatch warning!
                 newSession.disconnect()
@@ -147,7 +145,7 @@ class SshClientManager(
             channel.disconnect()
 
             val fingerprint = session.hostKey?.getFingerPrint(getOrInitJSch()) ?: "N/A"
-            Result.success("Conexión SSH exitosa a ${config.host}:${config.port}\nServidor: ${output.trim()}\nHuella TOFU: $fingerprint")
+            Result.success("Conexión SSH exitosa a ${config.name} (${config.host}:${config.port})\nServidor: ${output.trim()}\nHuella TOFU: $fingerprint")
         } catch (e: Exception) {
             Result.failure(mapExceptionToHumanMessage(e))
         }
@@ -165,7 +163,7 @@ class SshClientManager(
         val startTime = System.currentTimeMillis()
         val config = secureStorage.getSshConfig()
 
-        emit(ConsoleLine(text = "=== Conectando a ${config.host}:${config.port} (${config.username}) ===", isSystem = true))
+        emit(ConsoleLine(text = "=== [${config.name}] Conectando a ${config.host}:${config.port} (${config.username}) ===", isSystem = true))
 
         val session: Session
         try {

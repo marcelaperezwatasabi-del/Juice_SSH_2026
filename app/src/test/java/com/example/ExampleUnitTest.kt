@@ -86,8 +86,38 @@ class ExampleUnitTest {
   @Test
   fun testSshConfigDefaults() {
     val config = SshConfig()
+    assertEquals(SshConfig.DEFAULT_DEVICE_ID, config.id)
+    assertEquals(SshConfig.DEFAULT_DEVICE_NAME, config.name)
     assertEquals("100.122.88.44", config.host)
     assertEquals(8022, config.port)
     assertEquals("u0_a112", config.username)
+    assertEquals("#10B981", config.colorHex)
+  }
+
+  @Test
+  fun testMultiDeviceSshConfigProfiles() {
+    val dev1 = SshConfig(
+      id = SshConfig.newId(),
+      name = "VPS Ubuntu",
+      host = "100.64.0.12",
+      port = 22,
+      username = "root",
+      colorHex = "#3B82F6"
+    )
+    val dev2 = SshConfig(
+      id = SshConfig.newId(),
+      name = "Tablet Termux",
+      host = "100.90.10.5",
+      port = 8022,
+      username = "u0_a205",
+      colorHex = "#8B5CF6"
+    )
+    assertTrue(dev1.id.isNotBlank())
+    assertTrue(dev2.id.isNotBlank())
+    assertTrue(dev1.id != dev2.id)
+    assertEquals("VPS Ubuntu", dev1.name)
+    assertEquals(22, dev1.port)
+    assertEquals("Tablet Termux", dev2.name)
+    assertEquals("u0_a205", dev2.username)
   }
 }

@@ -14,6 +14,9 @@ interface DeckButtonDao {
     @Query("SELECT * FROM deck_buttons ORDER BY sortOrder ASC, id ASC")
     fun getAllButtons(): Flow<List<DeckButton>>
 
+    @Query("SELECT * FROM deck_buttons ORDER BY sortOrder ASC, id ASC")
+    suspend fun getAllButtonsList(): List<DeckButton>
+
     @Query("SELECT * FROM deck_buttons WHERE categoryId = :categoryId ORDER BY sortOrder ASC, id ASC")
     fun getButtonsByCategoryId(categoryId: Long): Flow<List<DeckButton>>
 

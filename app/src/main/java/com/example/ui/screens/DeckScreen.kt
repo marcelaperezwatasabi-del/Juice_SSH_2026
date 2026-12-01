@@ -1,7 +1,12 @@
 package com.example.ui.screens
 
+/**
+ * TermuxDeck main screen with scrollable category tabs, HorizontalPager and 2-column command buttons grid.
+ */
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,8 +33,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ColorLens
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
@@ -37,6 +44,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -44,6 +52,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRowDefaults
 import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
@@ -62,7 +71,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -75,9 +86,12 @@ import com.example.ui.components.QuickCommandBar
 import com.example.ui.dialogs.ConfirmExecutionDialog
 import com.example.ui.dialogs.DeckDialog
 import com.example.ui.dialogs.DeleteCategoryDialog
+import com.example.ui.dialogs.DeviceSwitcherDialog
 import com.example.ui.dialogs.EditButtonDialog
 import com.example.ui.dialogs.EditCategoryDialog
+import com.example.ui.dialogs.EditDeviceDialog
 import com.example.ui.dialogs.MoveButtonDialog
+import com.example.ui.theme.PaletteColors
 import com.example.ui.theme.TerminalAmber
 import com.example.ui.theme.TerminalCyan
 import com.example.ui.theme.TerminalGreen
@@ -96,6 +110,8 @@ fun DeckScreen(
 ) {
     val allButtons by viewModel.buttons.collectAsStateWithLifecycle()
     val categories by viewModel.categories.collectAsStateWithLifecycle()
+    val devices by viewModel.devices.collectAsStateWithLifecycle()
+    val activeDevice by viewModel.sshConfig.collectAsStateWithLifecycle()
     val connectionStatus by viewModel.connectionStatus.collectAsStateWithLifecycle()
     val isExecuting by viewModel.isExecuting.collectAsStateWithLifecycle()
     val activeExecutingButtonId by viewModel.activeExecutingButtonId.collectAsStateWithLifecycle()
@@ -248,6 +264,80 @@ fun DeckScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            // Active Device Quick Switcher Bar
+            val activeDeviceColor = parseHexColor(activeDevice.colorHex)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { viewModel.openDialog(DeckDialog.DeviceSwitcher) }
+                    .testTag("active_device_switcher_bar"),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .background(activeDeviceColor, CircleShape)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Default.Dns,
+                        contentDescription = null,
+                        tint = activeDeviceColor,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = activeDevice.name,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "${activeDevice.username}@${activeDevice.host}:${activeDevice.port}",
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = if (devices.size > 1) "Cambiar (${devices.size})" else "Dispositivos",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.width(2.dp))
+                            Icon(
+                                imageVector = Icons.Default.KeyboardArrowDown,
+                                contentDescription = "Cambiar dispositivo",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant, thickness = 1.dp)
+
             // Scrollable Category Tabs Row
             Row(
                 modifier = Modifier
@@ -547,6 +637,25 @@ fun DeckScreen(
                 onSelectCategory = { targetCategory ->
                     viewModel.moveButtonToCategory(dialog.button.id, targetCategory)
                 }
+            )
+        }
+        is DeckDialog.DeviceSwitcher -> {
+            DeviceSwitcherDialog(
+                devices = devices,
+                activeDeviceId = activeDevice.id,
+                onSelectDevice = { deviceId -> viewModel.selectDevice(deviceId) },
+                onAddNewDevice = { viewModel.openDialog(DeckDialog.EditDevice(null)) },
+                onEditDevice = { device -> viewModel.openDialog(DeckDialog.EditDevice(device)) },
+                onDeleteDevice = { deviceId -> viewModel.deleteDevice(deviceId) },
+                onDismiss = { viewModel.dismissDialog() }
+            )
+        }
+        is DeckDialog.EditDevice -> {
+            EditDeviceDialog(
+                initialDevice = dialog.device,
+                suggestedColorHex = PaletteColors[devices.size % PaletteColors.size],
+                onDismiss = { viewModel.dismissDialog() },
+                onSave = { savedDevice -> viewModel.saveDevice(savedDevice, makeActive = true) }
             )
         }
         else -> {}
